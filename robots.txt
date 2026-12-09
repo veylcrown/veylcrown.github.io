@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://veylcrown.github.io/sitemap.xml
