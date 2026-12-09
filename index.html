@@ -5,7 +5,49 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#09090b">
-  <meta name="description" content="Veylcrown — Gothic Metal Music.">
+  <meta name="description" content="Veylcrown — Swedish gothic metal. The 2026 EP Into The Darkness: four chapters of blood-red skies, a fading crown and a kingdom consumed by darkness. Listen on YouTube and SoundCloud.">
+  <link rel="canonical" href="https://veylcrown.github.io/">
+  <link rel="icon" type="image/webp" sizes="512x512" href="images/favicon-512.webp">
+  <link rel="icon" type="image/png" sizes="512x512" href="images/favicon-512.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png">
+  <meta property="og:type" content="music.album">
+  <meta property="og:site_name" content="Veylcrown">
+  <meta property="og:title" content="Veylcrown — Into The Darkness (EP, 2026)">
+  <meta property="og:description" content="Swedish gothic metal. Four chapters of a world slowly falling apart — listen on YouTube and SoundCloud.">
+  <meta property="og:url" content="https://veylcrown.github.io/">
+  <meta property="og:image" content="https://veylcrown.github.io/images/Into.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Veylcrown — Into The Darkness (EP, 2026)">
+  <meta name="twitter:description" content="Swedish gothic metal. Four chapters of a world slowly falling apart.">
+  <meta name="twitter:image" content="https://veylcrown.github.io/images/Into.webp">
+  <link rel="preload" as="image" href="images/metal.webp">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "MusicGroup",
+    "name": "Veylcrown",
+    "genre": "Gothic Metal",
+    "url": "https://veylcrown.github.io/",
+    "sameAs": [
+      "https://youtube.com/@veylcrown",
+      "https://soundcloud.com/tobbex-716880017"
+    ],
+    "album": {
+      "@type": "MusicAlbum",
+      "name": "Into The Darkness",
+      "datePublished": "2026",
+      "albumProductionType": "StudioAlbum",
+      "albumReleaseType": "EPRelease",
+      "numTracks": 4,
+      "track": [
+        {"@type": "MusicRecording", "name": "Into The Darkness", "duration": "PT5M12S"},
+        {"@type": "MusicRecording", "name": "Crowned by Misery", "duration": "PT3M58S"},
+        {"@type": "MusicRecording", "name": "Kingdom of Ashes", "duration": "PT4M7S"},
+        {"@type": "MusicRecording", "name": "When the World Falls Silent", "duration": "PT4M3S"}
+      ]
+    }
+  }
+  </script>
   <title>Veylcrown — Gothic Metal | Official Site</title>
   <style>
     :root{--bg:#08080a;--panel:#111115;--red:#e12635;--muted:#b8b5bb;--gold:#d6a45b;--line:#2b2528}
@@ -14,6 +56,7 @@
     body{margin:0;background:var(--bg);color:#f6f2f2;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.6}
     a{color:inherit;text-decoration:none}
     a:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+    .visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
     .wrap{width:min(1120px,92%);margin:auto}
     header{position:absolute;z-index:2;top:0;left:0;right:0;padding:18px 0;border-bottom:1px solid #ffffff18;background:linear-gradient(#08080acc,transparent)}
     nav{display:flex;align-items:center;justify-content:space-between;gap:16px}
@@ -21,7 +64,7 @@
     .brand span{color:var(--red)}
     .navlinks{display:flex;gap:22px;font-size:.9rem;color:#eee}
     .navlinks a:hover{color:#ff5964}
-    .hero{min-height:90vh;display:grid;align-items:center;position:relative;overflow:hidden;background:linear-gradient(90deg,#08080aee 0%,#08080a9c 48%,#08080a55 100%),linear-gradient(0deg,var(--bg),transparent 40%),url('images/metal.png') center 38%/cover}
+    .hero{min-height:90vh;display:grid;align-items:center;position:relative;overflow:hidden;background:linear-gradient(90deg,#08080aee 0%,#08080a9c 48%,#08080a55 100%),linear-gradient(0deg,var(--bg),transparent 40%),url('images/metal.webp') center 38%/cover}
     .hero:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 70% 35%,#d7192b22,transparent 48%)}
     .hero-content{position:relative;z-index:1;padding:90px 0 70px;max-width:720px}
     .eyebrow{color:#ff6872;text-transform:uppercase;letter-spacing:.28em;font-size:.75rem;font-weight:700}
@@ -45,19 +88,6 @@
     .tracklist{list-style:none;padding:0;margin:22px 0}
     .tracklist li{padding:10px 0;border-bottom:1px solid #ffffff13;display:flex;justify-content:space-between;gap:12px}
     .tracklist time{color:#aaa;font-variant-numeric:tabular-nums;white-space:nowrap}
-    .albums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
-    .album{overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:9px}
-    .album img{display:block;width:100%;aspect-ratio:1;object-fit:cover;transition:transform .35s}
-    .album:hover img{transform:scale(1.025)}
-    .album-body{padding:18px}
-    .album h3{margin:0 0 4px;font-size:1.2rem}
-    .album .tracklist{margin:14px 0 18px;font-size:.93rem}
-    .album .tracklist li{display:block;padding:8px 0}
-    .album .tracklist time{display:block;font-size:.82rem}
-    .about{background:linear-gradient(120deg,#190b0e,#0c0b0e 70%);border-block:1px solid #38171c}
-    .about-grid{display:grid;grid-template-columns:1fr 1fr;gap:36px;align-items:center}
-    .about img{width:100%;max-height:430px;object-fit:cover;border-radius:8px;border:1px solid #3a3032}
-    .about p{color:#d4cdd1}
     .contact{text-align:center}
     .contact p{color:var(--muted);max-width:580px;margin:0 auto 24px}
     footer{border-top:1px solid var(--line);padding:25px 0;color:#a9a3a8;font-size:.85rem}
@@ -68,13 +98,8 @@
       .brand{font-size:.78rem;letter-spacing:.1em}
       .hero{min-height:82vh;background-position:58% center}
       .hero-content{padding-top:125px}
-      .featured,.about-grid{grid-template-columns:1fr}
+      .featured{grid-template-columns:1fr}
       .featured img{max-width:420px;margin:auto}
-      .albums{grid-template-columns:1fr;gap:16px}
-      .album{display:grid;grid-template-columns:112px 1fr}
-      .album img{height:100%;min-height:112px;aspect-ratio:auto}
-      .album-body{padding:14px}
-      .album .tracklist{margin:10px 0}
       section{padding:56px 0}
     }
     @media(max-width:390px){.navlinks{gap:8px}.navlinks a{font-size:.74rem}.brand{letter-spacing:.04em}}
@@ -86,16 +111,15 @@
     display: block;
     margin-top: -80px;
     margin-bottom: 210px;
+    transform: translateY(-40px);
 }
 
-    
 @media (max-width: 768px) {.hero {min-height: 68vh;
  }
 #music {padding-top: 5px }
 }
-    
 
-.platform-buttons {
+    .platform-buttons {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -140,37 +164,10 @@
 
 }
 
-
-
-    
-.eyebrow2 {
-    color: #FFFFFF;
-    font-size: 14px;
-    font-weight: 400;
-    line-height: 1.6;
-    letter-spacing: 0.5px;
-    text-align: left;
-    text-transform: none;
-    margin-top: 18px;
-    padding-top: 95px;
-}
-
-.hero-logo {
-    transform: translateY(-40px);
-}
-    
-
 .veylcrown-credit {
   text-align: left;
   color: #ffffff;
   margin: 30px auto;
-}
-
-.veylcrown-credit h3 {
-  color: #ffffff;
-  font-size: 22px;
-  letter-spacing: 2px;
-  margin-bottom: 12px;
 }
 
 .veylcrown-credit p {
@@ -179,22 +176,17 @@
   margin: 4px 0;
 }
 
-.navlinks {
-    display: none;
-}
-
 header {
     border-bottom: none;
 }
 
-    
   </style>
 </head>
 <body>
 <header>
   <div class="wrap">
     <nav aria-label="Main navigation">
-      <a class="brand" href="#top"><span></span></a>
+      <a class="brand" href="#top">VEYL<span>CROWN</span></a>
       <div class="navlinks"><a href="https://youtube.com/@veylcrown" target="_blank" rel="noopener noreferrer">YouTube</a><a href="#listen">Listen</a></div>
     </nav>
   </div>
@@ -204,63 +196,54 @@ header {
   <section class="hero">
     <div class="wrap">
       <div class="hero-content">
-          <img src="images/Logo.PNG" alt="Veylcrown Logo"  class="hero-logo">
+          <img src="images/Logo.webp" alt="Veylcrown Logo" width="512" height="512" class="hero-logo">
 
-         
              <div class="veylcrown-credit">
-            
-              
+
                 <p>Beyond the edge of a dying world, beneath blood-red skies and a fading crown, lies a kingdom consumed by darkness...</p>
 
                  <p>The 2026 EP <em>Into The Darkness</em> unfolds as a journey through four chapters of a world slowly falling apart.</p>
 
-              
              </div>
 
-<p></p>
-        <p></p>
-        
-        <h1><span></span></h1>
-        
+        <h1 class="visually-hidden">Veylcrown — Gothic Metal</h1>
 
-       </div>   
+       </div>
     </div>
-       
+
 <div class="platform-buttons">
 
   <a href="https://youtube.com/@veylcrown?si=nSOGuXdER8e0xXFC"
      target="_blank" rel="noopener">
-    <img src="images/yt.png" alt="YouTube">
+    <img src="images/yt.png" alt="Watch Veylcrown on YouTube">
   </a>
 
   <a href="https://on.soundcloud.com/Xyxo2dl5FV0pSGr6yS"
      target="_blank" rel="noopener">
-    <img src="images/sc.png" alt="SoundCloud">
+    <img src="images/sc.png" alt="Listen to Veylcrown on SoundCloud">
   </a>
 
 </div>
-  
-    
- 
+
   </section>
 
   <section id="music">
     <div class="wrap">
       <div class="section-head">
         <div class="eyebrow">Featured Release</div>
-        <h2></h2>
-        <p></p>
+        <h2>Into The Darkness</h2>
+        <p>The 2026 EP — four tracks of Swedish gothic metal.</p>
       </div>
       <div class="featured">
-        <img src="images/Into.PNG" alt="Into The Darkness cover art featuring a blood-red eclipse and dark crown">
+        <img src="images/Into.webp" alt="Into The Darkness cover art featuring a blood-red eclipse and dark crown" width="1000" height="1300" loading="lazy" decoding="async">
         <div>
           <h3>Into The Darkness</h3>
           <div class="meta">EP · 2026 · 4 tracks </div>
           <ol class="tracklist">
             <li><span>Into The Darkness</span><time>5:12</time></li>
-            <li><span>Crowned by Misery</span><time>3:57</time></li>
+            <li><span>Crowned by Misery</span><time>3:58</time></li>
             <li><span>Kingdom of Ashes</span><time>4:07</time></li>
-            <li><span>When the World Falls Silent</span><time>4:02</time></li>
+            <li><span>When the World Falls Silent</span><time>4:03</time></li>
           </ol>
           <a class="btn btn-primary" href="https://on.soundcloud.com/QNTKUmfZ9YdZGN9sCH" target="_blank" rel="noopener">Listen on SoundCloud ↗</a>
         </div>
@@ -268,21 +251,22 @@ header {
     </div>
   </section>
 
-  
-
   <section class="contact" id="listen">
     <div class="wrap">
-      <div class="eyebrow"></div>
-      <h2></h2>
-      <p></p>
-      <a</a>
+      <div class="eyebrow">Listen</div>
+      <h2>Listen to Veylcrown</h2>
+      <p>Hear the EP <em>Into The Darkness</em> on YouTube and SoundCloud.</p>
+      <div class="actions" style="justify-content:center">
+        <a class="btn btn-primary" href="https://on.soundcloud.com/QNTKUmfZ9YdZGN9sCH" target="_blank" rel="noopener">SoundCloud ↗</a>
+        <a class="btn btn-secondary" href="https://youtube.com/@veylcrown" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
+      </div>
     </div>
   </section>
 </main>
 <footer>
   <div class="wrap footer-inner">
     <span>© 2026 Veylcrown 🇸🇪</span>
-    <span></span>
+    <span>Gothic metal from Sweden</span>
   </div>
 </footer>
 </body>
