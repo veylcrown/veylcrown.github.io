@@ -270,5 +270,10 @@ header {
     <span>Gothic metal from Sweden</span>
   </div>
 </footer>
+<script>
+  // Start at the top on reload / back-navigation: browsers otherwise restore the previous scroll position.
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  if (!location.hash) window.scrollTo({ top: 0, behavior: 'instant' });
+</script>
 </body>
 </html>
