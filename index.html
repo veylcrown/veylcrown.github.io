@@ -188,12 +188,14 @@ body::before,.vc-hero-fx::before{
   content:"";
   pointer-events:none;
   background:
-    radial-gradient(ellipse 60% 42% at 20% 28%, rgba(196,22,38,.38), transparent 70%),
-    radial-gradient(ellipse 52% 38% at 80% 20%, rgba(160,14,28,.32), transparent 70%),
-    radial-gradient(ellipse 65% 46% at 68% 80%, rgba(180,18,34,.30), transparent 70%),
-    radial-gradient(ellipse 50% 36% at 12% 86%, rgba(130,10,22,.34), transparent 70%),
-    radial-gradient(ellipse 75% 55% at 50% 52%, rgba(96,8,18,.40), transparent 75%);
-  animation:vc-smoke 48s ease-in-out infinite alternate;
+    radial-gradient(ellipse 34% 24% at 30% 60%, rgba(220,30,48,.42), transparent 62%),
+    radial-gradient(ellipse 30% 22% at 72% 38%, rgba(205,24,40,.40), transparent 62%),
+    radial-gradient(ellipse 55% 40% at 20% 28%, rgba(196,22,38,.40), transparent 65%),
+    radial-gradient(ellipse 48% 36% at 80% 20%, rgba(160,14,28,.34), transparent 65%),
+    radial-gradient(ellipse 60% 44% at 68% 80%, rgba(180,18,34,.32), transparent 65%),
+    radial-gradient(ellipse 46% 34% at 12% 86%, rgba(130,10,22,.36), transparent 65%),
+    radial-gradient(ellipse 72% 54% at 50% 52%, rgba(96,8,18,.42), transparent 72%);
+  animation:vc-smoke 30s ease-in-out infinite alternate;
 }
 body::before{
   position:fixed;
@@ -243,10 +245,10 @@ body::after{
   height:calc(100% + 1440px);
 }
 @keyframes vc-smoke{
-  0%{transform:translate3d(-6%,-3%,0) scale(1.02);opacity:.85}
-  33%{transform:translate3d(3%,2%,0) scale(1.12);opacity:1}
-  66%{transform:translate3d(6%,-2%,0) scale(1.06);opacity:.9}
-  100%{transform:translate3d(-3%,3%,0) scale(1.15);opacity:.95}
+  0%{transform:translate3d(-10%,-6%,0) scale(1);opacity:.7}
+  33%{transform:translate3d(5%,4%,0) scale(1.18);opacity:1}
+  66%{transform:translate3d(10%,-4%,0) scale(1.08);opacity:.8}
+  100%{transform:translate3d(-5%,6%,0) scale(1.22);opacity:.95}
 }
 @keyframes vc-embers{
   to{transform:translate3d(0,-1440px,0)}
@@ -254,11 +256,14 @@ body::after{
 @media (max-width:760px){
   body::before,.vc-hero-fx::before{
     background:
-      radial-gradient(ellipse 85% 52% at 18% 26%, rgba(210,26,42,.48), transparent 72%),
-      radial-gradient(ellipse 78% 48% at 84% 18%, rgba(175,16,30,.42), transparent 72%),
-      radial-gradient(ellipse 90% 56% at 70% 82%, rgba(195,20,36,.40), transparent 72%),
-      radial-gradient(ellipse 72% 46% at 10% 88%, rgba(145,12,24,.44), transparent 72%),
-      radial-gradient(ellipse 100% 65% at 50% 52%, rgba(110,10,20,.50), transparent 78%);
+      radial-gradient(ellipse 55% 34% at 28% 58%, rgba(230,34,52,.52), transparent 62%),
+      radial-gradient(ellipse 50% 32% at 74% 36%, rgba(215,28,46,.50), transparent 62%),
+      radial-gradient(ellipse 80% 50% at 18% 26%, rgba(210,26,42,.50), transparent 68%),
+      radial-gradient(ellipse 74% 46% at 84% 18%, rgba(175,16,30,.44), transparent 68%),
+      radial-gradient(ellipse 86% 54% at 70% 82%, rgba(195,20,36,.42), transparent 68%),
+      radial-gradient(ellipse 68% 44% at 10% 88%, rgba(145,12,24,.46), transparent 68%),
+      radial-gradient(ellipse 98% 64% at 50% 52%, rgba(110,10,20,.52), transparent 75%);
+    animation-duration:24s;
   }
   body::after,.vc-hero-fx::after{
     background-image:
