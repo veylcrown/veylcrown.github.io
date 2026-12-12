@@ -181,49 +181,110 @@ header {
     border-bottom: none;
 }
 
-/* Animated background: slow red smoke + drifting embers behind all content.
-   Pure CSS, transform/opacity only. Hero artwork and all existing rules untouched. */
-body::before{
+/* Animated background: billowing red smoke + glowing embers behind all content,
+   with the same atmosphere layered inside the hero (artwork itself untouched).
+   Pure CSS, transform/opacity only. No existing rule, text or image changed. */
+body::before,.vc-hero-fx::before{
   content:"";
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse 60% 42% at 20% 28%, rgba(196,22,38,.38), transparent 70%),
+    radial-gradient(ellipse 52% 38% at 80% 20%, rgba(160,14,28,.32), transparent 70%),
+    radial-gradient(ellipse 65% 46% at 68% 80%, rgba(180,18,34,.30), transparent 70%),
+    radial-gradient(ellipse 50% 36% at 12% 86%, rgba(130,10,22,.34), transparent 70%),
+    radial-gradient(ellipse 75% 55% at 50% 52%, rgba(96,8,18,.40), transparent 75%);
+  animation:vc-smoke 48s ease-in-out infinite alternate;
+}
+body::before{
   position:fixed;
   top:-25%;right:-25%;bottom:-25%;left:-25%;
   z-index:-2;
+}
+.vc-hero-fx{
+  position:absolute;
+  inset:0;
+  overflow:hidden;
   pointer-events:none;
-  background:
-    radial-gradient(ellipse 55% 38% at 22% 30%, rgba(150,16,28,.20), transparent 70%),
-    radial-gradient(ellipse 48% 34% at 78% 22%, rgba(110,10,20,.16), transparent 70%),
-    radial-gradient(ellipse 60% 42% at 65% 78%, rgba(140,14,26,.14), transparent 70%),
-    radial-gradient(ellipse 45% 32% at 15% 85%, rgba(90,8,16,.18), transparent 70%),
-    radial-gradient(ellipse 70% 50% at 50% 55%, rgba(60,6,12,.22), transparent 75%);
-  animation:vc-smoke 70s ease-in-out infinite alternate;
+  z-index:0;
+}
+.vc-hero-fx::before{
+  position:absolute;
+  top:-25%;right:-25%;bottom:-25%;left:-25%;
+}
+.platform-buttons{position:relative;z-index:1}
+body::after,.vc-hero-fx::after{
+  content:"";
+  pointer-events:none;
+  background-image:
+    radial-gradient(circle at 30px 50px, rgba(255,90,100,.75) 0, rgba(255,90,100,0) 4px),
+    radial-gradient(circle at 150px 180px, rgba(235,45,60,.55) 0, rgba(235,45,60,0) 3px),
+    radial-gradient(circle at 205px 70px, rgba(255,90,100,.65) 0, rgba(255,90,100,0) 3.4px),
+    radial-gradient(circle at 85px 120px, rgba(235,45,60,.50) 0, rgba(235,45,60,0) 2.8px),
+    radial-gradient(circle at 90px 260px, rgba(255,90,100,.70) 0, rgba(255,90,100,0) 3.8px),
+    radial-gradient(circle at 290px 80px, rgba(235,45,60,.55) 0, rgba(235,45,60,0) 3px),
+    radial-gradient(circle at 330px 300px, rgba(255,90,100,.60) 0, rgba(255,90,100,0) 3.2px),
+    radial-gradient(circle at 180px 140px, rgba(235,45,60,.50) 0, rgba(235,45,60,0) 2.8px),
+    radial-gradient(circle at 200px 340px, rgba(255,120,125,.80) 0, rgba(255,120,125,0) 4.6px),
+    radial-gradient(circle at 420px 180px, rgba(235,45,60,.60) 0, rgba(235,45,60,0) 3.4px),
+    radial-gradient(circle at 70px 430px, rgba(255,90,100,.65) 0, rgba(255,90,100,0) 3.6px),
+    radial-gradient(circle at 350px 60px, rgba(235,45,60,.55) 0, rgba(235,45,60,0) 3px);
+  background-size:240px 240px,240px 240px,240px 240px,240px 240px,360px 360px,360px 360px,360px 360px,360px 360px,480px 480px,480px 480px,480px 480px,480px 480px;
+  animation:vc-embers 90s linear infinite;
 }
 body::after{
-  content:"";
   position:fixed;
   top:0;left:0;right:0;
   height:calc(100vh + 1440px);
   z-index:-1;
-  pointer-events:none;
-  background-image:
-    radial-gradient(circle at 30px 50px, rgba(255,80,90,.50) 0, rgba(255,80,90,0) 3px),
-    radial-gradient(circle at 170px 150px, rgba(225,38,53,.35) 0, rgba(225,38,53,0) 2.4px),
-    radial-gradient(circle at 90px 260px, rgba(255,80,90,.40) 0, rgba(255,80,90,0) 2.6px),
-    radial-gradient(circle at 290px 80px, rgba(225,38,53,.30) 0, rgba(225,38,53,0) 2.2px),
-    radial-gradient(circle at 200px 340px, rgba(255,110,115,.45) 0, rgba(255,110,115,0) 3.4px),
-    radial-gradient(circle at 420px 180px, rgba(225,38,53,.30) 0, rgba(225,38,53,0) 2.4px);
-  background-size:240px 240px,240px 240px,360px 360px,360px 360px,480px 480px,480px 480px;
-  animation:vc-embers 180s linear infinite;
+}
+.vc-hero-fx::after{
+  position:absolute;
+  top:0;left:0;right:0;
+  height:calc(100% + 1440px);
 }
 @keyframes vc-smoke{
-  0%{transform:translate3d(-2.5%,-1.5%,0) scale(1);opacity:.75}
-  50%{opacity:1}
-  100%{transform:translate3d(2.5%,2%,0) scale(1.08);opacity:.85}
+  0%{transform:translate3d(-6%,-3%,0) scale(1.02);opacity:.85}
+  33%{transform:translate3d(3%,2%,0) scale(1.12);opacity:1}
+  66%{transform:translate3d(6%,-2%,0) scale(1.06);opacity:.9}
+  100%{transform:translate3d(-3%,3%,0) scale(1.15);opacity:.95}
 }
 @keyframes vc-embers{
   to{transform:translate3d(0,-1440px,0)}
 }
+@media (max-width:760px){
+  body::before,.vc-hero-fx::before{
+    background:
+      radial-gradient(ellipse 85% 52% at 18% 26%, rgba(210,26,42,.48), transparent 72%),
+      radial-gradient(ellipse 78% 48% at 84% 18%, rgba(175,16,30,.42), transparent 72%),
+      radial-gradient(ellipse 90% 56% at 70% 82%, rgba(195,20,36,.40), transparent 72%),
+      radial-gradient(ellipse 72% 46% at 10% 88%, rgba(145,12,24,.44), transparent 72%),
+      radial-gradient(ellipse 100% 65% at 50% 52%, rgba(110,10,20,.50), transparent 78%);
+  }
+  body::after,.vc-hero-fx::after{
+    background-image:
+      radial-gradient(circle at 25px 40px, rgba(255,90,100,.85) 0, rgba(255,90,100,0) 4.6px),
+      radial-gradient(circle at 120px 130px, rgba(235,45,60,.65) 0, rgba(235,45,60,0) 3.6px),
+      radial-gradient(circle at 160px 55px, rgba(255,90,100,.75) 0, rgba(255,90,100,0) 4px),
+      radial-gradient(circle at 65px 95px, rgba(235,45,60,.60) 0, rgba(235,45,60,0) 3.4px),
+      radial-gradient(circle at 70px 195px, rgba(255,90,100,.80) 0, rgba(255,90,100,0) 4.4px),
+      radial-gradient(circle at 215px 60px, rgba(235,45,60,.65) 0, rgba(235,45,60,0) 3.6px),
+      radial-gradient(circle at 245px 225px, rgba(255,90,100,.70) 0, rgba(255,90,100,0) 3.8px),
+      radial-gradient(circle at 135px 105px, rgba(235,45,60,.60) 0, rgba(235,45,60,0) 3.4px),
+      radial-gradient(circle at 150px 255px, rgba(255,120,125,.90) 0, rgba(255,120,125,0) 5.2px),
+      radial-gradient(circle at 315px 135px, rgba(235,45,60,.70) 0, rgba(235,45,60,0) 4px),
+      radial-gradient(circle at 55px 320px, rgba(255,90,100,.75) 0, rgba(255,90,100,0) 4.2px),
+      radial-gradient(circle at 260px 45px, rgba(235,45,60,.65) 0, rgba(235,45,60,0) 3.6px);
+    background-size:180px 180px,180px 180px,180px 180px,180px 180px,270px 270px,270px 270px,270px 270px,270px 270px,360px 360px,360px 360px,360px 360px,360px 360px;
+    animation:vc-embers-sm 70s linear infinite;
+  }
+  body::after{height:calc(100vh + 1080px)}
+  .vc-hero-fx::after{height:calc(100% + 1080px)}
+}
+@keyframes vc-embers-sm{
+  to{transform:translate3d(0,-1080px,0)}
+}
 @media (prefers-reduced-motion: reduce){
-  body::before,body::after{animation:none}
+  body::before,body::after,.vc-hero-fx::before,.vc-hero-fx::after{animation:none}
 }
 
   </style>
@@ -240,6 +301,7 @@ body::after{
 
 <main id="top">
   <section class="hero">
+    <div class="vc-hero-fx" aria-hidden="true"></div>
     <div class="wrap">
       <div class="hero-content">
           <img src="images/Logo.webp" alt="Veylcrown Logo" width="512" height="512" class="hero-logo">
