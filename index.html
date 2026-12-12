@@ -310,5 +310,72 @@ header {
     }
   })();
 </script>
+<script>
+  // Bakgrundsmusik: osynlig, sömlös loop med crossfade (Web Audio)
+  (function(){
+    var SRC = 'audio/Rising_Intensity.mp3';
+    var XF = 4;            // crossfade sekunder
+    var LEVEL = 0.5;       // bakgrundsnivå
+    var ctx = null, buf = null, master = null;
+    var started = false, first = true, nextAt = 0, timer = null, wasPlaying = false;
+
+    function schedule(at){
+      var src = ctx.createBufferSource(); src.buffer = buf;
+      var g = ctx.createGain(); src.connect(g); g.connect(master);
+      var dur = buf.duration;
+      if (first) {
+        g.gain.setValueAtTime(1, at);
+        first = false;
+      } else {
+        g.gain.setValueAtTime(0, at);
+        g.gain.linearRampToValueAtTime(1, at + XF);
+      }
+      g.gain.setValueAtTime(1, at + dur - XF);
+      g.gain.linearRampToValueAtTime(0, at + dur);
+      src.start(at); src.stop(at + dur + 0.1);
+      nextAt = at + dur - XF;
+    }
+    function tick(){
+      if (ctx && buf && ctx.currentTime >= nextAt - 1) schedule(nextAt);
+    }
+    function start(){
+      if (started || !buf) return;
+      started = true; wasPlaying = true;
+      master.gain.cancelScheduledValues(ctx.currentTime);
+      master.gain.setValueAtTime(0, ctx.currentTime);
+      master.gain.linearRampToValueAtTime(LEVEL, ctx.currentTime + 2.5);
+      schedule(ctx.currentTime + 0.05);
+      timer = setInterval(tick, 500);
+    }
+    function init(){
+      if (ctx) { ctx.resume().then(start); return; }
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      ctx = new AC();
+      master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+      fetch(SRC).then(function(r){ return r.arrayBuffer(); })
+        .then(function(ab){ return ctx.decodeAudioData(ab); })
+        .then(function(b){ buf = b; return ctx.resume(); })
+        .then(start)
+        .catch(function(){ /* tyst fallback: ingen musik */ });
+    }
+    function onGesture(){
+      init();
+      window.removeEventListener('pointerdown', onGesture);
+      window.removeEventListener('touchstart', onGesture);
+      window.removeEventListener('keydown', onGesture);
+    }
+    window.addEventListener('pointerdown', onGesture);
+    window.addEventListener('touchstart', onGesture);
+    window.addEventListener('keydown', onGesture);
+    document.addEventListener('visibilitychange', function(){
+      if (!ctx) return;
+      if (document.hidden) { if (started) ctx.suspend(); }
+      else if (wasPlaying) { ctx.resume(); }
+    });
+    // Försök automatisk start där webbläsaren tillåter det (ej vid datasparande)
+    if (!(navigator.connection && navigator.connection.saveData)) init();
+  })();
+</script>
 </body>
 </html>
