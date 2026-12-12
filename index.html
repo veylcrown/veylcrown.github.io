@@ -311,56 +311,57 @@ header {
   })();
 </script>
 <script>
-  // Bakgrundsmusik: osynlig, sömlös loop med crossfade (Web Audio)
+  // Bakgrundsmusik: osynlig, sömlös loop med crossfade (två ljudspår)
   (function(){
     var SRC = 'audio/Rising_Intensity.mp3';
     var XF = 4;            // crossfade sekunder
     var LEVEL = 0.5;       // bakgrundsnivå
-    var ctx = null, buf = null, master = null;
-    var started = false, first = true, nextAt = 0, timer = null, wasPlaying = false;
-
-    function schedule(at){
-      var src = ctx.createBufferSource(); src.buffer = buf;
-      var g = ctx.createGain(); src.connect(g); g.connect(master);
-      var dur = buf.duration;
-      if (first) {
-        g.gain.setValueAtTime(1, at);
-        first = false;
-      } else {
-        g.gain.setValueAtTime(0, at);
-        g.gain.linearRampToValueAtTime(1, at + XF);
-      }
-      g.gain.setValueAtTime(1, at + dur - XF);
-      g.gain.linearRampToValueAtTime(0, at + dur);
-      src.start(at); src.stop(at + dur + 0.1);
-      nextAt = at + dur - XF;
+    var saveData = !!(navigator.connection && navigator.connection.saveData);
+    function mk(){
+      var a = new Audio();
+      a.preload = saveData ? 'none' : 'auto';
+      a.src = SRC;
+      a.volume = 0;
+      return a;
     }
-    function tick(){
-      if (ctx && buf && ctx.currentTime >= nextAt - 1) schedule(nextAt);
+    var active = mk(), standby = mk();
+    var started = false, wasPlaying = false, xfTimer = null, fading = false;
+
+    function ramp(el, from, to, secs, done){
+      var t0 = performance.now();
+      (function step(){
+        var p = Math.min(1, (performance.now() - t0) / (secs * 1000));
+        el.volume = Math.max(0, Math.min(1, from + (to - from) * p));
+        if (p < 1) requestAnimationFrame(step);
+        else if (done) done();
+      })();
+    }
+    function beginCrossfade(){
+      if (fading) return; fading = true;
+      var old = active, next = standby;
+      next.currentTime = 0; next.volume = 0;
+      next.play().then(function(){
+        ramp(next, 0, LEVEL, XF);
+        ramp(old, LEVEL, 0, XF, function(){
+          old.pause(); old.currentTime = 0;
+          active = next; standby = old; fading = false;
+        });
+      }).catch(function(){ fading = false; });
+    }
+    function watch(){
+      if (!fading && active.duration && isFinite(active.duration) &&
+          active.currentTime >= active.duration - XF) beginCrossfade();
     }
     function start(){
-      if (started || !buf) return;
-      started = true; wasPlaying = true;
-      master.gain.cancelScheduledValues(ctx.currentTime);
-      master.gain.setValueAtTime(0, ctx.currentTime);
-      master.gain.linearRampToValueAtTime(LEVEL, ctx.currentTime + 2.5);
-      schedule(ctx.currentTime + 0.05);
-      timer = setInterval(tick, 500);
-    }
-    function init(){
-      if (ctx) { ctx.resume().then(start); return; }
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      ctx = new AC();
-      master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
-      fetch(SRC).then(function(r){ return r.arrayBuffer(); })
-        .then(function(ab){ return ctx.decodeAudioData(ab); })
-        .then(function(b){ buf = b; return ctx.resume(); })
-        .then(start)
-        .catch(function(){ /* tyst fallback: ingen musik */ });
+      if (started) return;
+      active.play().then(function(){
+        started = true; wasPlaying = true;
+        ramp(active, 0, LEVEL, 2.5);
+        xfTimer = setInterval(watch, 250);
+      }).catch(function(){ /* blockerad: vänta på gest */ });
     }
     function onGesture(){
-      init();
+      start();
       window.removeEventListener('pointerdown', onGesture);
       window.removeEventListener('touchstart', onGesture);
       window.removeEventListener('keydown', onGesture);
@@ -369,12 +370,10 @@ header {
     window.addEventListener('touchstart', onGesture);
     window.addEventListener('keydown', onGesture);
     document.addEventListener('visibilitychange', function(){
-      if (!ctx) return;
-      if (document.hidden) { if (started) ctx.suspend(); }
-      else if (wasPlaying) { ctx.resume(); }
+      if (document.hidden) { if (started) { active.pause(); standby.pause(); } }
+      else if (wasPlaying) { active.play().catch(function(){}); }
     });
-    // Försök automatisk start där webbläsaren tillåter det (ej vid datasparande)
-    if (!(navigator.connection && navigator.connection.saveData)) init();
+    if (!saveData) start();  // automatisk start där webbläsaren tillåter
   })();
 </script>
 </body>
