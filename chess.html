@@ -14,7 +14,7 @@
     --purple:#5b21b6; --purple-bright:#8b5cf6; --crimson:#b91c1c; --crimson-bright:#ef4444;
     --gold:#c9a45c; --text:#ece7df; --muted:#a49dab; --line:#ffffff1f;
     --board:min(100vw,560px); --panelw:min(94vw,520px);
-    --sq-light:#eeeed2; --sq-dark:#739552;
+    --sq-light:#c2c2c2; --sq-dark:#4d4d4d;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
@@ -100,9 +100,11 @@
   .sq.last::after{content:"";position:absolute;inset:0;background:rgba(246,246,105,.62);pointer-events:none}
   .sq.selected::after{content:"";position:absolute;inset:0;background:rgba(246,246,105,.75);pointer-events:none}
   .sq.legal::before{content:"";position:absolute;width:29%;height:29%;border-radius:50%;
-    background:rgba(20,30,12,.24);pointer-events:none;z-index:2}
+    background:rgba(0,0,0,.30);pointer-events:none;z-index:2}
+  .sq.dark.legal::before{background:rgba(255,255,255,.38)}
   .sq.capture::before{content:"";position:absolute;inset:2%;border-radius:50%;
-    border:calc(var(--board)/95) solid rgba(20,30,12,.28);pointer-events:none;z-index:2}
+    border:calc(var(--board)/95) solid rgba(0,0,0,.34);pointer-events:none;z-index:2}
+  .sq.dark.capture::before{border-color:rgba(255,255,255,.42)}
   .sq.check{background:radial-gradient(circle,#ef4444dd 20%,#7f1d1d 75%) !important}
   .sq.check .piece{animation:pulse 1s ease-in-out infinite alternate}
   @keyframes pulse{from{filter:brightness(1)}to{filter:brightness(1.35)}}
