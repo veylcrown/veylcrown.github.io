@@ -69,6 +69,9 @@
   .status{font-size:1rem;text-align:center;min-height:1.25em;line-height:1.25;
     letter-spacing:.04em}
   .status .thinking{color:var(--gold);font-style:italic}
+  .opening{text-align:center;color:var(--gold);font-style:italic;
+    font-size:.85rem;line-height:1.3}
+  .opening:empty{display:none}
   .captured{display:flex;justify-content:space-between;gap:8px;min-height:0;
     font-size:.95rem;line-height:1.15}
   .captured .side{white-space:nowrap;overflow:hidden}
@@ -185,6 +188,7 @@
 <div class="panel">
   <div class="captured"><span class="side" id="cap-top"></span><span class="side" id="cap-top-diff"></span></div>
   <div class="status" id="status" aria-live="polite">Your move</div>
+  <div class="opening" id="opening"></div>
   <div class="captured"><span class="side" id="cap-bottom"></span><span class="side" id="cap-bottom-diff"></span></div>
 </div>
 
@@ -233,7 +237,7 @@
 <footer>
   <a href="./">← Back to Veylcrown</a><br>
   <span class="keys">Tap a piece, then tap its destination · Full rules: castling, en passant, promotion</span>
-  <br><span class="credit">Pieces: Merida by Armando Hernandez Marroquin (GPLv2+), via lichess</span>
+  <br><span class="credit">Pieces: Merida by Armando Hernandez Marroquin (GPLv2+), via lichess · Openings: lichess chess-openings (CC0)</span>
 </footer>
 
 <script>
@@ -636,8 +640,378 @@ var DIFFICULTY = {
   medium: { depth: 2, slack: 0 },
   hard:   { depth: 3, slack: 0 }
 };
-function findBestMove(s, difficulty, rand) {
+/* ---------- Opening book (lichess chess-openings, CC0) ----------
+   Selection of 560 named lines (4-14 half-moves) from the
+   lichess-org/chess-openings dataset, released under CC0 (public
+   domain): https://github.com/lichess-org/chess-openings
+   Each entry: "SAN SAN ...|Opening name". The engine plays a
+   weighted-random book move while the game follows the book;
+   Hard stays in book longest, Easy leaves it early sometimes. */
+var OPENING_LINES = [
+  "Nc3 d5 e4 dxe4 Bc4|Van Geet Opening: Hector Gambit", "Nc3 d5 e4 dxe4 d3|Van Geet Opening: Dunst-Perrenet Gambit",
+  "Nc3 d5 e4 dxe4 f3|Van Geet Opening: Dougherty Gambit", "Nc3 d5 f4 d4 Ne4 c5|Van Geet Opening: Melleby Gambit",
+  "Nc3 d5 f4 d4 Ne4 e5|Van Geet Opening: Pfeiffer Gambit", "Nc3 d5 f4 d4 Ne4 e5 Nf3|Van Geet Opening: Pfeiffer Gambit, Sleipnir Countergambit",
+  "Nc3 d5 f4 d4 Ne4 f5 Nf2 Nf6 Nf3 c5 b4|Van Geet Opening: Jendrossek Gambit", "Nc3 e5 e3 d5 Qh5 Be6|Van Geet Opening: Hulsemann Gambit",
+  "Nf3 Nf6 Nc3 Nc6|Zukertort Opening", "Nf3 Nf6 a4 g6 b4|Zukertort Opening: Myers Polish Attack",
+  "Nf3 Nf6 b4 g6 Bb2|Polish Opening: Zukertort System", "Nf3 Nf6 c4 c6 b3 d5 Bb2 Bf5|R\u00e9ti Opening: Anglo-Slav Variation, New York System",
+  "Nf3 Nf6 c4 c6 b3 d5 Bb2 Bf5 d3|R\u00e9ti Opening: Anglo-Slav Variation, New York System", "Nf3 Nf6 c4 c6 b3 d5 Bb2 Bf5 e3|R\u00e9ti Opening: Anglo-Slav Variation, New York System",
+  "Nf3 Nf6 g3 b5|King's Indian Attack: Spassky Variation", "Nf3 Nf6 g3 d5|King's Indian Attack",
+  "Nf3 Nf6 g3 d5 Bg2 c6 O-O Bf5|King's Indian Attack, with Bf5", "Nf3 Nf6 g3 d5 Bg2 c6 O-O Bf5 d3 e6 Nbd2|King's Indian Attack, with Bf5",
+  "Nf3 Nf6 g3 d5 Bg2 c6 O-O Bf5 d3 e6 Nh4|King's Indian Attack, with Bf5", "Nf3 Nf6 g3 d5 Bg2 c6 O-O Bf5 d3 h6|King's Indian Attack, with Bf5",
+  "Nf3 Nf6 g3 d5 Bg2 c6 O-O Bf5 d3 h6 c4 dxc4|King's Indian Attack, with Bf5", "Nf3 Nf6 g3 d5 Bg2 c6 O-O Bf5 d3 h6 c4 e6|R\u00e9ti Opening: Anglo-Slav Variation, with g3",
+  "Nf3 Nf6 g3 d5 Bg2 c6 O-O Bg4|King's Indian Attack: Yugoslav Variation", "Nf3 Nf6 g3 d5 Bg2 e6|King's Indian Attack, with e6",
+  "Nf3 Nf6 g3 d5 Bg2 e6 O-O Be7|King's Indian Attack, with e6", "Nf3 Nf6 g3 g6|King's Indian Attack: Symmetrical Defense",
+  "Nf3 Nf6 g3 g6 Bg2 Bg7 O-O O-O d3 d5|King's Indian Attack: Wahls Defense", "Nf3 Nf6 g3 g6 b3 Bg7 Bb2 O-O Bg2 d6 O-O|Zukertort Opening: Double Fianchetto Attack",
+  "Nf3 Nf6 g3 g6 b4|King's Indian Attack: Smyslov Variation", "Nf3 c5 c4 g6 d4 Bg7 e4 Qa5|Modern Defense: Semi-Averbakh Variation, Pterodactyl Variation",
+  "Nf3 c5 c4 g6 d4 Bg7 e4 Qa5 Nc3 d6|Pterodactyl Defense", "Nf3 c5 c4 g6 d4 Bg7 e4 Qb6|Modern Defense: Semi-Averbakh Variation, Polish Variation",
+  "Nf3 d5 b3 Nf6 Bb2 c5 e4|Nimzo-Larsen Attack: Norfolk Gambit", "Nf3 d5 b3 c5 c4 dxc4 Nc3|Zukertort Opening: Regina-Nu Gambit",
+  "Nf3 d5 b3 c5 e4|Nimzo-Larsen Attack: Norfolk Gambit", "Nf3 d5 c4 b5|R\u00e9ti Opening: Zilbermints Gambit",
+  "Nf3 d5 c4 c6 b3|R\u00e9ti Opening: Anglo-Slav Variation, Bogoljubow Variation", "Nf3 d5 c4 c6 b3 Bf5|R\u00e9ti Opening: Anglo-Slav Variation, Bogoljubow Variation",
+  "Nf3 d5 c4 c6 b3 Bf5 Bb2|R\u00e9ti Opening: Anglo-Slav Variation, Bogoljubow Variation", "Nf3 d5 c4 c6 b3 Bg4|R\u00e9ti Opening: Anglo-Slav Variation, Bogoljubow Variation",
+  "Nf3 d5 c4 c6 g3 Nf6 Bg2 e6 b3 Be7 Bb2|R\u00e9ti Opening: Anglo-Slav Variation", "Nf3 d5 c4 d4|R\u00e9ti Opening: Advance Variation",
+  "Nf3 d5 c4 d4 Rg1|R\u00e9ti Opening: Penguin Variation", "Nf3 d5 c4 d4 b4 c5|R\u00e9ti Opening: Advance Variation, Michel Gambit",
+  "Nf3 d5 c4 d4 b4 g5|R\u00e9ti Opening: Advance Variation, Navara Gambit", "Nf3 d5 c4 d4 e3 c5 b4|R\u00e9ti Opening: Reversed Blumenfeld Gambit",
+  "Nf3 d5 c4 dxc4|R\u00e9ti Opening: R\u00e9ti Accepted", "Nf3 d5 e3 Nf6 c4 c6 Nc3 e6 b3 Bd6 Bb2 O-O d4 Nbd7|Semi-Slav Defense: Normal Variation",
+  "Nf3 d5 e3 c5 c4 dxc4 b3|Zukertort Opening: Pachman Gambit", "Nf3 d5 g3 Bg4|King's Indian Attack: Keres Variation",
+  "Nf3 d5 g3 Bg4 Bg2 Nd7|King's Indian Attack: Keres Variation", "Nf3 d5 g3 Nf6 Bg2 e6 O-O Be7 c4 O-O b3 c5|English Opening: Agincourt Defense, Neo-Catalan Declined",
+  "Nf3 d5 g3 Nf6 Bg2 e6 O-O Be7 c4 O-O b3 c5 e3|English Opening: Agincourt Defense, Neo-Catalan Declined", "Nf3 d5 g3 Nf6 Bg2 e6 O-O Be7 c4 O-O b3 c5 e3 Nc6|English Opening: Agincourt Defense, Neo-Catalan Declined",
+  "Nf3 d5 g3 Nf6 Bg2 e6 O-O Be7 c4 O-O b3 c5 e3 d4|English Opening: Agincourt Defense, Neo-Catalan Declined", "Nf3 d5 g3 c5|King's Indian Attack: Sicilian Variation",
+  "Nf3 d5 g3 c5 Bg2|King's Indian Attack: Sicilian Variation", "Nf3 d5 g3 c5 Bg2 Nc6|King's Indian Attack: French Variation",
+  "Nf3 d5 g3 c5 Bg2 Nc6 d4|Zukertort Opening: Reversed Gr\u00fcnfeld", "Nf3 d5 g3 c5 Bg2 Nc6 d4 Nf6|Zukertort Opening: Reversed Gr\u00fcnfeld",
+  "Nf3 d5 g3 c5 Bg2 Nc6 d4 Nf6 O-O|Zukertort Opening: Reversed Gr\u00fcnfeld", "Nf3 d5 g3 c5 Bg2 Nc6 d4 e6 O-O|Zukertort Opening: Reversed Gr\u00fcnfeld",
+  "Nf3 d5 g3 c5 Bg2 Nf6 O-O e6 d3|King's Indian Attack: Sicilian Variation", "Nf3 d5 g3 c6 Bg2 Bg4 O-O Nd7|King's Indian Attack: Keres Variation",
+  "Nf3 d5 g3 c6 Bg2 Nf6 O-O Bg4 d4 e6|Queen's Pawn Game: Symmetrical Variation, Pseudo-Catalan", "Nf3 d5 g3 e5|King's Indian Attack: Omega-Delta Gambit",
+  "Nf3 d5 g3 g6|King's Indian Attack: Double Fianchetto", "Nf3 d5 g3 g6 Bg2 Bg7 O-O e5 d3 Ne7|King's Indian Attack: Pachman System",
+  "a4 e5 a5 d5 e3 f5 a6|Ware Opening: Ware Gambit", "b3 e5 Bb2 Nc6|Nimzo-Larsen Attack: Modern Variation",
+  "b3 e5 Bb2 Nc6 c4 Nf6|Nimzo-Larsen Attack: Modern Variation", "b3 e5 Bb2 Nc6 e3|Nimzo-Larsen Attack: Modern Variation",
+  "b3 e5 Bb2 Nc6 f4|Nimzo-Larsen Attack: Pachman Gambit", "b4 e6 Bb2 Nf6 b5 a6|Polish Opening: Queenside Defense",
+  "b4 e6 Bb2 Nf6 b5 a6 a4 axb5 axb5 Rxa1 Bxa1|Polish Opening: Rooks Swap Line", "b4 e6 Bb2 Nf6 b5 b6|Polish Opening: Queen's Indian Variation",
+  "b4 e6 Bb2 Nf6 b5 d5 e3|Polish Opening: Schiffler-Sokolsky Variation", "c4 Nf6 Nc3 d5|English Opening: Anglo-Gr\u00fcnfeld Defense",
+  "c4 Nf6 Nc3 d5 cxd5 Nxd5 Nf3|English Opening: Anglo-Indian Defense, Anglo-Gr\u00fcnfeld Variation", "c4 Nf6 Nc3 d5 cxd5 Nxd5 Nf3 c5 e3 e6|English Opening: Anglo-Indian Defense",
+  "c4 Nf6 Nc3 d5 cxd5 Nxd5 Nf3 g6|English Opening: Anglo-Indian Defense, Anglo-Gr\u00fcnfeld Variation", "c4 Nf6 Nc3 d5 cxd5 Nxd5 Nf3 g6 g3 Bg7 Bg2 e5|English Opening: Anglo-Gr\u00fcnfeld Defense, Korchnoi Variation",
+  "c4 Nf6 Nc3 d5 cxd5 Nxd5 g3 g6 Bg2 Nb6|English Opening: Anglo-Indian Defense, Anglo-Gr\u00fcnfeld Variation", "c4 Nf6 Nc3 d5 cxd5 Nxd5 g3 g6 Bg2 Nxc3|English Opening: Anglo-Indian Defense, Anglo-Gr\u00fcnfeld Variation",
+  "c4 Nf6 Nf3 g6 b4|English Orangutan", "c4 Nf6 g3 c6 Nf3 d5 b3|R\u00e9ti Opening: Anglo-Slav Variation",
+  "c4 Nf6 g3 c6 Nf3 d5 b3 Bf5|R\u00e9ti Opening: Anglo-Slav Variation, London Defensive System", "c4 Nf6 g3 c6 Nf3 d5 b3 Bf5 Bb2|R\u00e9ti Opening: Anglo-Slav Variation, London Defensive System",
+  "c4 Nf6 g3 c6 Nf3 d5 b3 Bf5 Bg2|R\u00e9ti Opening: Anglo-Slav Variation, London Defensive System", "c4 Nf6 g3 c6 Nf3 d5 b3 Bf5 Bg2 e6 Bb2|R\u00e9ti Opening: Anglo-Slav Variation, London Defensive System",
+  "c4 Nf6 g3 c6 Nf3 d5 b3 Bg4|R\u00e9ti Opening: Anglo-Slav Variation, Torre System", "c4 Nf6 g3 c6 Nf3 d5 b3 Bg4 Bb2|R\u00e9ti Opening: Anglo-Slav Variation, Torre System",
+  "c4 Nf6 g3 c6 Nf3 d5 b3 Bg4 Bg2|R\u00e9ti Opening: Anglo-Slav Variation, Torre System", "c4 Nf6 g3 c6 Nf3 d5 b3 Bg4 Bg2 e6 Bb2|R\u00e9ti Opening: Anglo-Slav Variation, Torre System",
+  "c4 Nf6 g3 c6 Nf3 d5 b3 dxc4|R\u00e9ti Opening: Anglo-Slav Variation, with dxc4", "c4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 Nf3|English Opening: Symmetrical Variation, Three Knights, Fianchetto Variation",
+  "c4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 Nf3 Nf6 O-O O-O b3|English Opening: Symmetrical Variation, Double Fianchetto", "c4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 Nf3 e5|English Opening: Symmetrical Variation, Botvinnik System Reversed, with Nf3",
+  "c4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 Nf3 e5 O-O Nge7|English Opening: Symmetrical Variation, Botvinnik System Reversed, with Nf3", "c4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 Nf3 e5 O-O Nge7 a3|English Opening: Symmetrical Variation, Botvinnik System Reversed, with Nf3",
+  "c4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 Nf3 e5 O-O Nge7 d3|English Opening: Symmetrical Variation, Botvinnik System Reversed, with Nf3", "c4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 Nf3 e5 O-O d6|English Opening: Symmetrical Variation, Botvinnik System Reversed, with Nf3",
+  "c4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 e3 e5|English Opening: Symmetrical Variation, Botvinnik System Reversed, with e3", "c4 c5 Nf3 Nf6 Nc3 Nc6 g3 d5 d4 cxd4|English Opening: Symmetrical Variation",
+  "c4 c5 Nf3 Nf6 Nc3 Nc6 g3 d5 d4 e6|Queen's Gambit Declined: Semi-Tarrasch Defense", "c4 c6 Nf3 d5 g3 Nf6 Bg2 Bf5 O-O e6 d3|R\u00e9ti Opening: Anglo-Slav Variation, with g3",
+  "c4 e5 Nc3 Nc6 g3 d6 Bg2 Be6|English Opening: King's English Variation, Troger Defense", "c4 e5 Nc3 Nc6 g3 g6 Bg2 Bg7|English Opening: King's English Variation, Taimanov Variation",
+  "c4 e5 Nc3 Nc6 g3 g6 Bg2 Bg7 Rb1|English Opening: King's English Variation, Hungarian Attack", "c4 e5 Nc3 Nc6 g3 g6 Bg2 Bg7 d3|English Opening: King's English Variation, Closed System",
+  "c4 e5 Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6|English Opening: King's English Variation, Closed System, Full Symmetry", "c4 e5 Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6 e4|English Opening: King's English Variation, Botvinnik System",
+  "c4 e5 Nc3 Nc6 g3 g6 Bg2 Bg7 e3 d6 Nge2 Be6|English Opening: King's English Variation, Bremen-Hort Variation", "c4 e5 Nc3 Nc6 g3 g6 Bg2 Bg7 e3 d6 Nge2 Nh6|English Opening: Closed, Taimanov Variation",
+  "c4 e5 Nc3 Nc6 g3 g6 Rb1 Nh6 Bg2 Bg7|English Opening: Closed, Taimanov Variation", "c4 e5 Nc3 Nf6 Nf3 Nc6|English Opening: King's English Variation, Four Knights Variation",
+  "c4 e5 Nc3 Nf6 Nf3 Nc6 a3|English Opening: King's English Variation, Four Knights Variation, Korchnoi Line", "c4 e5 Nc3 Nf6 Nf3 Nc6 d3|English Opening: King's English Variation, Four Knights Variation, Flexible Line",
+  "c4 e5 Nc3 Nf6 Nf3 Nc6 d4 e4|English Opening: King's English Variation, Four Knights Variation, Bradley Beach Variation", "c4 e5 Nc3 Nf6 Nf3 Nc6 e3|English Opening: King's English Variation, Four Knights Variation, Quiet Line",
+  "c4 e5 Nc3 Nf6 Nf3 Nc6 e3 Bb4 Qc2 Bxc3|English Opening: King's English Variation, Four Knights Variation, Quiet Line", "c4 e5 Nc3 Nf6 Nf3 Nc6 e3 Bb4 Qc2 O-O Nd5 Re8 Qf5|English Opening: King's English Variation, Four Knights Variation, Quiet Line",
+  "c4 e5 Nc3 Nf6 Nf3 Nc6 e4|English Opening: Four Knights System, Nimzowitsch Variation", "c4 e5 Nc3 Nf6 Nf3 Nc6 g3|English Opening: King's English Variation, Four Knights Variation, Fianchetto Line",
+  "c4 e5 Nc3 Nf6 Nf3 Nc6 g3 Bb4|English Opening: King's English Variation, Four Knights Variation, Fianchetto Line", "c4 e5 g3 Nf6 Bg2 Nc6 Nc3 Bb4 Nd5|English Opening: King's English Variation, Reversed Closed Sicilian",
+  "c4 e5 g3 Nf6 Bg2 Nc6 Nc3 Bb4 e4 d6 Nge2|English Opening: King's English Variation, Reversed Closed Sicilian", "c4 e6 Nc3 Nf6 e4|English Opening: Mikenas-Carls Variation",
+  "c4 e6 Nc3 Nf6 e4 Nc6|English Opening: Mikenas-Carls Variation", "c4 e6 Nc3 Nf6 e4 d5 e5|English Opening: Mikenas-Carls Variation",
+  "c4 e6 Nf3 Nf6 Nc3 c5 g3 b6 Bg2 Bb7 O-O Be7|English Opening: Symmetrical Variation, Hedgehog Defense", "c4 e6 Nf3 d5 b3 Nf6 Bb2 Be7 e3 O-O|English Opening: Agincourt Defense",
+  "c4 e6 Nf3 d5 g3 Nf6|English Opening: Neo-Catalan", "c4 e6 Nf3 d5 g3 Nf6 Bg2 Bd6|English Opening: Agincourt Defense, Bogoljubow Defense",
+  "c4 e6 Nf3 d5 g3 Nf6 Bg2 Be7|English Opening: Neo-Catalan Declined", "c4 e6 Nf3 d5 g3 Nf6 Bg2 Be7 O-O|English Opening: Agincourt Defense, Neo-Catalan Declined",
+  "c4 e6 Nf3 d5 g3 Nf6 Bg2 Be7 O-O O-O b3|English Opening: Agincourt Defense, Neo-Catalan Declined", "c4 e6 Nf3 d5 g3 Nf6 Bg2 Be7 O-O c5 cxd5 Nxd5 Nc3 Nc6|English Opening: Agincourt Defense, Keres Defense",
+  "c4 e6 Nf3 d5 g3 Nf6 Bg2 Be7 d4 O-O O-O c6|Catalan Opening: Closed", "c4 e6 Nf3 d5 g3 Nf6 Bg2 b6 O-O|King's Indian Attack: Yugoslav Variation",
+  "c4 e6 Nf3 d5 g3 Nf6 Bg2 c5 b3 Nc6 O-O Be7|English Opening: Agincourt Defense, Tarrasch Defense", "d4 Nc6 c4 e5 d5 Nce7|Mikenas Defense: Lithuanian Variation",
+  "d4 Nc6 c4 e5 d5 Nd4|Mikenas Defense: Cannstatter Variation", "d4 Nc6 c4 e5 dxe5 Nxe5 Nc3 Nxc4|Mikenas Defense: Pozarek Gambit",
+  "d4 Nc6 d5 Nb8|Montevideo Defense", "d4 Nc6 d5 Nb8 e4 Nf6 e5 Ng8|Zaire Defense",
+  "d4 Nf6 Bg5 Ne4 Bf4 g5|Trompowsky Attack: Borg Variation", "d4 Nf6 Nc3 d5 Bg5 Bf5|Richter-Veresov Attack",
+  "d4 Nf6 Nf3 e6 Bg5 c5 e4|Torre Attack: Wagner Gambit", "d4 Nf6 Nf3 g6 Bf4 Bg7 e3|London System",
+  "d4 Nf6 Nf3 g6 Bf4 Bg7 e3 d6|London System", "d4 Nf6 c4 c5 d5 b5|Benko Gambit",
+  "d4 Nf6 c4 c5 d5 b5 Bg5|Benko Gambit Declined: Bishop Attack", "d4 Nf6 c4 c5 d5 b5 cxb5 a6|Benko Gambit Accepted",
+  "d4 Nf6 c4 c5 d5 b5 cxb5 a6 Nc3|Benko Gambit: Zaitsev System", "d4 Nf6 c4 c5 d5 b5 cxb5 a6 b6|Benko Gambit Accepted: Pawn Return Variation",
+  "d4 Nf6 c4 c5 d5 b5 cxb5 a6 bxa6|Benko Gambit Accepted: Fully Accepted Variation", "d4 Nf6 c4 c5 d5 b5 cxb5 a6 e3|Benko Gambit Accepted: Modern Variation",
+  "d4 Nf6 c4 c5 d5 b5 cxb5 a6 f3|Benko Gambit Accepted: Dlugy Variation", "d4 Nf6 c4 c5 d5 b5 e4|Benko Gambit Declined: Hj\u00f8rring Countergambit",
+  "d4 Nf6 c4 c5 d5 e6 Nc3 exd5 cxd5 d6 e4|Benoni Defense: King's Pawn Line", "d4 Nf6 c4 d6|Old Indian Defense",
+  "d4 Nf6 c4 e6 Nc3 Bb4|Nimzo-Indian Defense", "d4 Nf6 c4 e6 Nc3 Bb4 Nf3 c5 g3 O-O Bg2|Nimzo-Indian Defense: Romanishin Variation",
+  "d4 Nf6 c4 e6 Nc3 Bb4 a3 Bxc3 bxc3 c5 e3|Nimzo-Indian Defense: S\u00e4misch Variation", "d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Nf3|Nimzo-Indian Defense",
+  "d4 Nf6 c4 e6 Nf3 Bb4|Bogo-Indian Defense", "d4 Nf6 c4 e6 Nf3 b6|Queen's Indian Defense",
+  "d4 Nf6 c4 e6 Nf3 c5 d5 exd5 cxd5 d6 Nc3 g6|Benoni Defense", "d4 Nf6 c4 e6 Nf3 d5 Bg5 dxc4 Qa4 c6 Qxc4|Queen's Gambit Declined: Traditional Variation",
+  "d4 Nf6 c4 e6 Nf3 d5 g3 c6 Bg2 dxc4|Catalan Opening: Open Defense", "d4 Nf6 c4 e6 Qb3|Indian Defense",
+  "d4 Nf6 c4 g6 Nc3 Bg7 Nf3 O-O e3 d6 Be2|King's Indian Defense: Semi-Classical Variation", "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Be2 O-O Be3|King's Indian Defense: Semi-Averbakh System",
+  "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Be2 O-O Bg5|King's Indian Defense: Averbakh Variation", "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Be2 O-O f4|King's Indian Defense: Four Pawns Attack",
+  "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be3|King's Indian Defense: Larsen Variation", "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Bg5|King's Indian Defense: Zinnowitz Variation",
+  "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f3 O-O Bg5|King's Indian Defense: Steiner Attack", "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 h3 O-O Be3|King's Indian Defense: Karpov System",
+  "d4 Nf6 c4 g6 Nc3 d5|Gr\u00fcnfeld Defense", "d4 Nf6 c4 g6 Nf3 Bg7 g3 O-O Bg2 d5 cxd5 Nxd5 O-O|Neo-Gr\u00fcnfeld Defense: Delayed Exchange Variation",
+  "d4 c5 Nf3 cxd4 b4|Benoni Defense: Zilbermints-Benoni Gambit", "d4 c5 c4 cxd4 e3|Queen's Pawn Game: Liedmann Gambit",
+  "d4 c5 d5 Nf6|Benoni Defense: Benoni-Indian Defense", "d4 c5 d5 Nf6 Nc3 Qa5|Benoni Defense: Woozle",
+  "d4 c5 d5 Nf6 Nf3|Benoni Defense: Benoni-Indian Defense, Kingside Move Order", "d4 c5 d5 d6|Benoni Defense: Old Benoni",
+  "d4 c5 d5 e5|Benoni Defense: Old Benoni", "d4 c5 d5 e5 e4 d6|Benoni Defense: Semi-Benoni",
+  "d4 c5 d5 f5 e4|Benoni Defense: Benoni-Staunton Gambit", "d4 d5 Nf3 Nf6 Bg5 e6 e3 c5 Nbd2 Nc6 c3|Queen's Pawn Game: Torre Attack",
+  "d4 d5 Nf3 Nf6 e3 e6 Bd3 Bd6 O-O O-O b3 Nbd7 Bb2|Rubinstein Opening: Semi-Slav Defense", "d4 d5 c4 c6 Nf3 Nf6 Nc3 a6 e3 Bf5|Slav Defense: Chebanenko Variation",
+  "d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bg4|Slav Defense: Steiner Variation", "d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Na6|Slav Defense: Smyslov Variation",
+  "d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 e6|Slav Defense: Soultanbeieff Variation", "d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e4 b5 e5|Slav Defense: Geller Gambit",
+  "d4 d5 c4 c6 Nf3 Nf6 Nc3 e6|Semi-Slav Defense", "d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 Bg5 Nbd7 e3|Queen's Gambit Declined",
+  "d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 Bg5 dxc4|Semi-Slav Defense Accepted", "d4 d5 c4 c6 Nf3 Nf6 g3 Bg4 Bg2 e6 O-O|Slav Defense: Modern Line",
+  "d4 d5 c4 c6 Nf3 Nf6 g3 dxc4 Bg2 g6|Slav Defense: Modern Line", "d4 d5 c4 dxc4 Nf3 Nf6|Queen's Gambit Accepted",
+  "d4 d5 c4 dxc4 Nf3 Nf6 Nc3|Queen's Gambit Accepted: Showalter Variation", "d4 d5 c4 dxc4 Nf3 Nf6 Nc3 a6 e4|Queen's Gambit Accepted: Bogoljubow Defense",
+  "d4 d5 c4 dxc4 Nf3 Nf6 Qa4|Queen's Gambit Accepted: Mannheim Variation", "d4 d5 c4 dxc4 Nf3 Nf6 Qa4 c6 Qxc4|Queen's Gambit Accepted: Mannheim Variation",
+  "d4 d5 c4 dxc4 Nf3 Nf6 Qa4 c6 Qxc4 e6 Qc2|Queen's Gambit Accepted: Mannheim Variation", "d4 d5 c4 dxc4 Nf3 Nf6 e3 Be6|Queen's Gambit Accepted: Winawer Defense",
+  "d4 d5 c4 dxc4 Nf3 Nf6 e3 Bg4|Queen's Gambit Accepted: Janowski-Larsen Variation", "d4 d5 c4 dxc4 Nf3 Nf6 e3 e6 Bxc4 c5|Queen's Gambit Accepted: Classical Defense",
+  "d4 d5 c4 dxc4 Nf3 Nf6 e3 g6|Queen's Gambit Accepted: Smyslov Variation", "d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7|Queen's Gambit Declined",
+  "d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 Nf3|Queen's Gambit Declined", "d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 Nf3 c6 e3 dxc4 Bxc4|Queen's Gambit Declined",
+  "d4 d5 c4 e6 Nc3 Nf6 Bg5 Nbd7 Nf3 c6 e4|Queen's Gambit Declined: Alekhine Variation", "d4 d5 c4 e6 Nc3 Nf6 Bg5 Nbd7 e3 Bb4|Queen's Gambit Declined: Manhattan Variation",
+  "d4 d5 c4 e6 Nc3 Nf6 Bg5 c5|Queen's Gambit Declined: Been-Koomen Variation", "d4 d5 c4 e6 Nc3 Nf6 Bg5 c5 cxd5|Queen's Gambit Declined: Pseudo-Tarrasch Variation",
+  "d4 d5 c4 e6 Nc3 Nf6 Nf3 Be7 e3 O-O|Queen's Gambit Declined: Three Knights Variation", "d4 d5 c4 e6 Nc3 c5|Tarrasch Defense",
+  "d4 d5 c4 e6 Nf3 Nf6 Nc3 dxc4 e4|Queen's Gambit Accepted", "d4 d5 e4 dxe4 Nc3 Nf6|Blackmar-Diemer Gambit",
+  "d4 d5 e4 dxe4 Nc3 Nf6 f3 c5|Blackmar-Diemer Gambit Declined: Brombacher Countergambit", "d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3|Blackmar-Diemer Gambit Accepted",
+  "d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3 g6|Blackmar-Diemer Gambit Accepted: Bogoljubow Defense", "d4 d6 Nf3 Bg4|Wade Defense",
+  "d4 d6 Nf3 g6|Queen's Pawn Game: Rossolimo Variation", "d4 d6 Nf3 g6 c4 Bg7 e4 Bg4|Robatsch Defense: Rossolimo Variation",
+  "d4 d6 c4 e5|Rat Defense: English Rat", "d4 e5 Nf3 e4|Englund Gambit Declined: Reversed Krebs",
+  "d4 e5 Nf3 e4 Ne5|Englund Gambit Declined: Reversed Mokele Mbembe", "d4 e5 Nf3 e4 Ng1|Englund Gambit Declined: Reversed Brooklyn",
+  "d4 e5 dxe5 Nc6 Nf3 Bc5|Englund Gambit: Felbecker Gambit", "d4 e5 dxe5 Nc6 Nf3 Nge7|Englund Gambit: Zilbermints Gambit",
+  "d4 e5 dxe5 Nc6 Nf3 Qe7|Englund Gambit: Main Line", "d4 e5 dxe5 Nc6 Nf3 Qe7 Qd5|Englund Gambit: Stockholm Variation",
+  "d4 e5 dxe5 Nc6 Nf3 f6|Englund Gambit: Soller Gambit Deferred", "d4 e6 c4 Bb4|Kangaroo Defense",
+  "d4 e6 c4 b6|English Defense", "d4 e6 c4 b6 Nc3 d5|Queen's Gambit Declined: Alapin Variation",
+  "d4 e6 c4 b6 e4 Bb7 Bd3 Nc6|English Defense: Perrin Variation", "d4 e6 c4 b6 e4 Bb7 f3 f5 exf5 Nh6|English Defense: Poli Gambit",
+  "d4 f5 Bf4 e6 g4|Dutch Defense: Senechaud Gambit", "d4 f5 Nc3 Nf6 g4|Dutch Defense: Spielmann Gambit",
+  "d4 f5 Nc3 d5|Queen's Pawn Game: Veresov Attack, Dutch System", "d4 f5 Nc3 d5 e4|Dutch Defense: Kingfisher Gambit",
+  "d4 f5 Nf3 Nf6 c3|Dutch Defense: Barcza Variation", "d4 f5 Nf3 e5|Dutch Defense: Omega-Isis Gambit",
+  "d4 f5 c4 Nf6 g3 e6 Bg2|Dutch Defense: Classical Variation", "d4 f5 c4 Nf6 g3 e6 Bg2 Bb4|Dutch Defense: Nimzo-Dutch Variation",
+  "d4 f5 c4 Nf6 g3 e6 Bg2 Be7|Dutch Defense: Classical Variation", "d4 f5 c4 Nf6 g3 e6 Bg2 Be7 Nf3 O-O|Dutch Defense: Classical Variation",
+  "d4 f5 c4 Nf6 g3 e6 Bg2 Be7 Nf3 O-O O-O Ne4|Dutch Defense: Alekhine Variation", "d4 f5 c4 Nf6 g3 e6 Bg2 Be7 Nf3 O-O O-O d5|Dutch Defense: Stonewall Variation",
+  "d4 f5 c4 Nf6 g3 e6 Bg2 Be7 Nf3 O-O O-O d5 Nc3|Dutch Defense: Stonewall Variation", "d4 f5 c4 Nf6 g3 e6 Bg2 Be7 Nf3 O-O O-O d5 Nc3 c6|Dutch Defense: Stonewall Variation",
+  "d4 f5 c4 Nf6 g3 e6 Bg2 Be7 Nf3 O-O O-O d6|Dutch Defense: Classical Variation", "d4 f5 c4 Nf6 g3 e6 Bg2 d5 Nf3|Dutch Defense: Classical Variation",
+  "d4 f5 c4 e6|Dutch Defense: Classical Variation", "d4 f5 c4 e6 Nc3|Dutch Defense: Rubinstein Variation",
+  "d4 f5 c4 e6 Nf3 Nf6 g3 c6 Bg2 d5 O-O Bd6|Dutch Defense: Stonewall Variation, Modern Variation", "d4 f5 c4 e6 e4|Dutch Defense: Bellon Gambit",
+  "d4 f5 c4 g6 Nc3 Nh6|Dutch Defense: Bladel Variation", "d4 f5 e4 fxe4|Dutch Defense: Staunton Gambit Accepted",
+  "d4 f5 e4 fxe4 Nc3 Nf6 Bg5|Dutch Defense: Staunton Gambit", "d4 f5 e4 fxe4 Nc3 Nf6 Bg5 b6|Dutch Defense: Staunton Gambit, Nimzowitsch Variation",
+  "d4 f5 e4 fxe4 Nc3 Nf6 Bg5 c6|Dutch Defense: Staunton Gambit, Chigorin Variation", "d4 f5 e4 fxe4 Nc3 Nf6 Bg5 g6 f3|Dutch Defense: Staunton Gambit, Lasker Variation",
+  "d4 f5 e4 fxe4 Nc3 Nf6 Bg5 g6 h4|Dutch Defense: Staunton Gambit, Alekhine Variation", "d4 f5 e4 fxe4 Nc3 Nf6 f3|Dutch Defense: Blackmar's Second Gambit",
+  "d4 f5 e4 fxe4 Nc3 Nf6 g4|Dutch Defense: Staunton Gambit, Tartakower Variation", "d4 f5 e4 fxe4 Nd2|Dutch Defense: Staunton Gambit, American Attack",
+  "d4 f5 g3 Nf6 Bg2 e6 Nh3|Dutch Defense: Blackburne Variation", "d4 f5 g3 Nf6 Bg2 g6|Dutch Defense: Semi-Leningrad Variation",
+  "d4 f5 g3 Nf6 Bg2 g6 Nf3 Bg7 O-O O-O c4 d6 Nc3 Nc6|Dutch Defense: Leningrad Variation, Matulovic Variation", "d4 f5 g3 Nf6 Bg2 g6 Nf3 Bg7 O-O O-O c4 d6 Nc3 c6|Dutch Defense: Leningrad Variation, Warsaw Variation",
+  "d4 f5 g4 e5|Dutch Defense: Hevendehl Gambit", "d4 f5 h3 Nf6 g4|Dutch Defense: Janzen-Korchnoi Gambit",
+  "d4 g6 Nf3 Bg7 Bf4 c5 c3 cxd4 cxd4 Qa5|Queen's Pawn Game: London System, Pterodactyl Variation", "d4 g6 Nf3 Bg7 Nc3 d5|Queen's Pawn Game: Chigorin Variation, Fianchetto Defense",
+  "d4 g6 Nf3 Bg7 e3 c5 Bd3 Qa5|Colle System: Pterodactyl Variation", "d4 g6 Nf3 Bg7 e3 c5 Bd3 cxd4 Nxd4 Qa5|Colle System: Siroccopteryx Variation",
+  "d4 g6 Nf3 Bg7 g3 c5 Bg2 Qa5|Pterodactyl Defense: Fianchetto, Queen Pterodactyl", "d4 g6 c4 Bg7 Nc3 c5 d5 Bxc3 bxc3 Qa5|Pterodactyl Defense: Fianchetto, Queen Pteranodon",
+  "d4 g6 c4 Bg7 Nc3 c5 d5 Bxc3 bxc3 f5|Modern Defense: Beefeater Variation", "d4 g6 c4 Bg7 Nc3 c5 d5 Qa5|Pterodactyl Defense: Fianchetto, Queen Benoni Pterodactyl",
+  "d4 g6 c4 Bg7 Nc3 c5 d5 d6 e4 Bxc3 bxc3 Qa5|Pterodactyl Defense: Central, Benoni Beefeater Pterodactyl", "d4 g6 c4 Bg7 Nc3 c5 e3|Pterodactyl Defense: Queen Pterodactyl, Quiet Line",
+  "d4 g6 c4 Bg7 Nc3 d6|Modern Defense", "d4 g6 c4 Bg7 Nc3 d6 e4|Modern Defense: Averbakh System",
+  "d4 g6 c4 Bg7 Nc3 d6 e4 Nc6|Modern Defense: Kotov Variation", "d4 g6 c4 Bg7 Nc3 d6 e4 f5|Modern Defense: Randspringer Variation",
+  "d4 g6 c4 Bg7 e4 e5|Modern Defense: Neo-Modern Defense", "e3 e5 c4 d6 Nc3 Nc6 b3 Nf6|Amsterdam Attack",
+  "e4 Nc6 Nc3 Nf6 d4 e5|Nimzowitsch Defense: Breyer Variation", "e4 Nc6 Nc3 e6|Nimzowitsch Defense: French Connection",
+  "e4 Nc6 Nc3 g6|Nimzowitsch Defense: Pirc Connection", "e4 Nc6 Nf3 Nf6 e5 Ng4|Nimzowitsch Defense: El Columpio Defense",
+  "e4 Nc6 Nf3 Nf6 e5 Ng4 d4 d6 h3 Nh6 Bb5|Nimzowitsch Defense: El Columpio Defense, Pin Variation", "e4 Nc6 Nf3 Nf6 e5 Ng4 d4 d6 h3 Nh6 e6|Nimzowitsch Defense: El Columpio Defense, El Columpio Gambit",
+  "e4 Nc6 Nf3 Nf6 e5 Ng4 d4 d6 h3 Nh6 exd6|Nimzowitsch Defense: El Columpio Defense, Exchange Variation", "e4 Nc6 Nf3 d6|Nimzowitsch Defense: Williams Variation",
+  "e4 Nc6 Nf3 e6|Nimzowitsch Defense: Franco-Nimzowitsch Variation", "e4 Nc6 Nf3 f5|Nimzowitsch Defense: Colorado Countergambit",
+  "e4 Nc6 Nf3 f5 exf5|Nimzowitsch Defense: Colorado Countergambit Accepted", "e4 Nc6 d4 a6|Nimzowitsch Defense: Woodchuck Variation",
+  "e4 Nc6 d4 d5|Nimzowitsch Defense: Scandinavian Variation", "e4 Nc6 d4 d5 Be3|Nimzowitsch Defense: Hornung Gambit",
+  "e4 Nc6 d4 d5 Nc3|Nimzowitsch Defense: Scandinavian Variation, Bogoljubow Variation", "e4 Nc6 d4 d5 Nc3 dxe4|Nimzowitsch Defense: Scandinavian Variation, Bogoljubow Variation",
+  "e4 Nc6 d4 d5 Nc3 dxe4 d5|Van Geet Opening: Berlin Gambit", "e4 Nc6 d4 d5 Nc3 dxe4 d5 Nb8 f3|Nimzowitsch Defense: Scandinavian Variation, Bogoljubow Variation, Richter Gambit",
+  "e4 Nc6 d4 d5 Nc3 dxe4 d5 Ne5|Nimzowitsch Defense: Scandinavian Variation, Bogoljubow Variation, Nimzowitsch Gambit", "e4 Nc6 d4 d5 e5|Nimzowitsch Defense: Scandinavian Variation, Advance Variation",
+  "e4 Nc6 d4 d5 exd5 Nb4|Nimzowitsch Defense: Scandinavian Variation, Aachen Gambit", "e4 Nc6 d4 d5 exd5 Qxd5|Nimzowitsch Defense: Scandinavian Variation, Exchange Variation",
+  "e4 Nc6 d4 d6|Nimzowitsch Defense: Mikenas Variation", "e4 Nc6 d4 e5|Nimzowitsch Defense: Kennedy Variation",
+  "e4 Nc6 d4 e5 d5|Nimzowitsch Defense: Kennedy Variation, Linksspringer Variation", "e4 Nc6 d4 e5 dxe5 Bc5|Nimzowitsch Defense: Kennedy Variation, Bielefelder Gambit",
+  "e4 Nc6 d4 e5 dxe5 Nxe5 Nc3|Nimzowitsch Defense: Kennedy Variation, Keres Attack", "e4 Nc6 d4 e5 dxe5 Nxe5 Nf3|Nimzowitsch Defense: Kennedy Variation, Paulsen Attack",
+  "e4 Nc6 d4 e5 dxe5 Nxe5 f4 Nc6|Nimzowitsch Defense: Kennedy Variation, Riemann Defense", "e4 Nc6 d4 e5 dxe5 Nxe5 f4 Ng6|Nimzowitsch Defense: Kennedy Variation, Main Line",
+  "e4 Nc6 d4 e5 dxe5 Qh4|Nimzowitsch Defense: Kennedy Variation, Herford Gambit", "e4 Nc6 d4 e5 dxe5 d6|Nimzowitsch Defense: Kennedy Variation, de Smet Gambit",
+  "e4 Nc6 d4 e5 dxe5 f6|Nimzowitsch Defense: Kennedy Variation, Hammer Gambit", "e4 Nc6 d4 f6|Nimzowitsch Defense: Neo-Mongoloid Defense",
+  "e4 Nf6 Nc3 d5|Alekhine Defense: Scandinavian Variation", "e4 Nf6 Nc3 d5 d3 dxe4 Bg5|Alekhine Defense: Scandinavian Variation, Myers Gambit",
+  "e4 Nf6 Nc3 d5 e5 Nfd7 e6|Alekhine Defense: Spielmann Gambit", "e4 Nf6 Nc3 d5 exd5 c6|Alekhine Defense: Scandinavian Variation, Geschev Gambit",
+  "e4 Nf6 e5 Nd5 d4 d6|Alekhine Defense", "e4 Nf6 e5 Nd5 d4 d6 Bc4|Alekhine Defense: Balogh Variation",
+  "e4 Nf6 e5 Nd5 d4 d6 Nf3|Alekhine Defense: Modern Variation", "e4 Nf6 e5 Nd5 d4 d6 c4|Alekhine Defense",
+  "e4 Nf6 e5 Nd5 d4 d6 c4 Nb6 c5|Alekhine Defense: Hunt Variation", "e4 Nf6 e5 Nd5 d4 d6 c4 Nb6 exd6|Alekhine Defense: Exchange Variation",
+  "e4 Nf6 e5 Nd5 d4 d6 c4 Nb6 f4|Alekhine Defense: Four Pawns Attack", "e4 Nf6 e5 Nd5 d4 d6 c4 Nb6 f4 Bf5|Alekhine Defense: Four Pawns Attack, Trifunovic Variation",
+  "e4 Nf6 e5 Nd5 d4 d6 c4 Nb6 f4 g5|Alekhine Defense: Four Pawns Attack, Cambridge Gambit", "e4 Nf6 e5 Nd5 d4 d6 c4 Nb6 f4 g6|Alekhine Defense: Four Pawns Attack, Fianchetto Variation",
+  "e4 Nf6 e5 Ne4|Alekhine Defense: Mokele Mbembe", "e4 Nf6 e5 Ne4 d4 e6|Alekhine Defense: Mokele Mbembe, Vavra Defense",
+  "e4 Nf6 e5 Ne4 d4 f6|Alekhine Defense: Mokele Mbembe, Modern Line", "e4 Nf6 e5 Ng8|Alekhine Defense: Brooklyn Variation",
+  "e4 Nf6 e5 Ng8 d4 f5|Alekhine Defense: Brooklyn Variation, Everglades Variation", "e4 a6 d4 b5 Nf3 Bb7 Bd3 d6 O-O g6 c3 Bg7|St. George Defense: San Jorge Variation",
+  "e4 a6 d4 b5 Nf3 Bb7 Bd3 e6|St. George Defense: Polish Variation", "e4 b6 d4 Bb7 Bd3 f5 exf5 Bxg2 Qh5 g6|Owen Defense: Matovinsky Gambit",
+  "e4 b6 d4 Bb7 Bg5|Owen Defense: Naselwaus Gambit", "e4 b6 d4 Bb7 Nf3|Owen Defense: Smith Gambit",
+  "e4 b6 d4 Bb7 f3 e5|Owen Defense: Wind Gambit", "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4|Sicilian Defense: Open",
+  "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6|Sicilian Defense: Open", "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 d6 Nde2|Sicilian Defense: Spielmann Variation",
+  "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5|Sicilian Defense: Lasker-Pelikan Variation", "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Qb6|Sicilian Defense: Godiva Variation",
+  "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Qc7|Sicilian Defense: Flohr Variation", "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 d5|Sicilian Defense: Nimzo-American Variation",
+  "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 e5|Sicilian Defense: L\u00f6wenthal Variation", "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 e5 Nb5 d6|Sicilian Defense: Kalashnikov Variation",
+  "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6|Sicilian Defense: Accelerated Dragon", "e4 c5 Nf3 d6 d4 cxd4|Sicilian Defense",
+  "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Bd7|Sicilian Defense: Kupreichik Variation", "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6|Sicilian Defense: Classical Variation",
+  "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6 Be2|Sicilian Defense: Classical Variation", "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6 Bg5|Sicilian Defense: Richter-Rauzer Variation",
+  "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6|Sicilian Defense: Najdorf Variation", "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5|Sicilian Defense: Najdorf Variation",
+  "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 e5 Bb5|Sicilian Defense: Venice Attack", "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6|Sicilian Defense: Dragon Variation",
+  "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6 Be3|Sicilian Defense: Dragon Variation", "e4 c5 Nf3 e6 d4 cxd4 Nxd4 Bc5|Sicilian Defense: Paulsen-Basman Defense",
+  "e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nc3|Sicilian Defense: Taimanov Variation", "e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nc3 Nf6|Sicilian Defense: Four Knights Variation",
+  "e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nc3 a6|Sicilian Defense: Taimanov Variation", "e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nf6 Nc3 Bb4|Sicilian Defense: Pin Variation",
+  "e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nf6 Nc3 Qb6|Sicilian Defense: Gaw-Paw Variation", "e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nf6 Nc3 d6|Sicilian Defense: Scheveningen Variation",
+  "e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nf6 Nc3 d6 Bc4|Sicilian Defense: Sozin Attack", "e4 c5 Nf3 e6 d4 cxd4 Nxd4 Qb6|Sicilian Defense: Kveinis Variation",
+  "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6|Sicilian Defense: Kan Variation", "e4 c5 Nf3 g6 d4 Bg7 Nc3 Qa5|Modern Defense: Pterodactyl Variation",
+  "e4 c5 Nf3 g6 d4 Bg7 dxc5 Qa5 Nc3 Bxc3 bxc3|Pterodactyl Defense: Sicilian, Pteranodon", "e4 c5 d4 cxd4 c3 dxc3|Sicilian Defense: Smith-Morra Gambit Accepted",
+  "e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 g6|Sicilian Defense: Smith-Morra Gambit Accepted, Fianchetto Defense", "e4 c5 d4 cxd4 c3 dxc3 Nxc3 d6 Nf3 g6|Sicilian Defense: Smith-Morra Gambit Accepted, Fianchetto Defense",
+  "e4 c5 f4 d5 Nf3 dxe4|Bird Opening: Dutch Variation, Batavo Gambit", "e4 c6 Bc4 d5 Bb3 dxe4 Qh5|Caro-Kann Defense: Hillbilly Attack, Schaeffer Gambit",
+  "e4 c6 Nc3 d5|Caro-Kann Defense", "e4 c6 Nc3 d5 Nf3|Caro-Kann Defense: Two Knights Attack",
+  "e4 c6 Nc3 d5 Nf3 Bg4|Caro-Kann Defense: Two Knights Attack, Mindeno Variation", "e4 c6 Nc3 d5 Nf3 Bg4 h3 Bh5|Caro-Kann Defense: Two Knights Attack, Mindeno Variation, Retreat Line",
+  "e4 c6 Nc3 d5 Nf3 Bg4 h3 Bxf3|Caro-Kann Defense: Two Knights Attack, Mindeno Variation, Exchange Line", "e4 c6 Nc3 d5 Nf3 dxe4 Ng5|Caro-Kann Defense: Hector Gambit",
+  "e4 c6 Nc3 d5 Qf3|Caro-Kann Defense: Goldman Variation", "e4 c6 Nc3 d5 d3 dxe4 Bg5|Caro-Kann Defense: Scorpion-Horus Gambit",
+  "e4 c6 Nc3 d5 h3|Caro-Kann Defense: St. Patrick's Attack", "e4 c6 Nf3 d5 d3|Caro-Kann Defense: Endgame Offer",
+  "e4 c6 Nf3 d5 d3 dxe4 Ng5|Caro-Kann Defense: Dinic Gambit", "e4 c6 Nf3 d5 d3 dxe4 dxe4 Qxd1 Kxd1|Caro-Kann Defense: Endgame Variation",
+  "e4 c6 Nf3 d5 exd5 cxd5 Ne5|Caro-Kann Defense: Apocalypse Attack", "e4 c6 b4 d5 b5|Caro-Kann Defense: Labahn Attack, Double Gambit",
+  "e4 c6 b4 e5 Bb2|Caro-Kann Defense: Labahn Attack, Polish Variation", "e4 c6 c4 d5|Caro-Kann Defense: Accelerated Panov Attack",
+  "e4 c6 c4 d5 cxd5 cxd5 Qb3|Caro-Kann Defense: Accelerated Panov Attack, Van Weersel Attack", "e4 c6 c4 d5 e5|Caro-Kann Defense: Toikkanen Gambit",
+  "e4 c6 c4 d5 exd5 cxd5 cxd5 Nf6|Caro-Kann Defense: Accelerated Panov Attack, Modern Variation", "e4 c6 c4 d5 exd5 cxd5 cxd5 Qxd5|Caro-Kann Defense: Accelerated Panov Attack, Pseudo-Scandinavian",
+  "e4 c6 d4 Na6|Caro-Kann Defense: De Bruycker Defense", "e4 c6 d4 Na6 Nc3 Nc7|Caro-Kann Defense: De Bruycker Defense",
+  "e4 c6 d4 Nf6|Caro-Kann Defense: Masi Variation", "e4 c6 d4 d5 Nc3 dxe4|Caro-Kann Defense",
+  "e4 c6 d4 d5 Nd2 dxe4 Nxe4 Nd7|Caro-Kann Defense: Karpov Variation", "e4 c6 d4 d5 Nd2 dxe4 Nxe4 h6|Caro-Kann Defense: Finnish Variation",
+  "e4 c6 d4 d5 exd5 cxd5|Caro-Kann Defense: Exchange Variation", "e4 c6 d4 d5 exd5 cxd5 Bf4|Caro-Kann Defense: Exchange Variation",
+  "e4 c6 d4 d5 exd5 cxd5 Nf3 Nc6|Caro-Kann Defense: Exchange Variation", "e4 c6 d4 d5 exd5 cxd5 c4|Caro-Kann Defense: Panov Attack",
+  "e4 c6 d4 d5 exd5 cxd5 c4 Nf6 Nc3|Caro-Kann Defense: Panov Attack", "e4 c6 d4 d5 exd5 cxd5 c4 Nf6 Nc3 Nc6 Nf3 e6 c5|Caro-Kann Defense: Panov Attack",
+  "e4 c6 d4 d5 exd5 cxd5 c4 Nf6 Nc3 e6|Caro-Kann Defense: Panov Attack", "e4 c6 d4 f5|Caro-Kann Defense: Massachusetts Defense",
+  "e4 c6 g4 d5 Nc3 dxe4 d3|Caro-Kann Defense: Spike Variation, Scorpion-Grob Gambit", "e4 d5 Nc3 dxe4 Nxe4 e5|Van Geet Opening: Gr\u00fcnfeld Defense",
+  "e4 d5 exd5 Nf6 d4 Bg4|Scandinavian Defense: Portuguese Gambit", "e4 d5 exd5 Nf6 d4 Bg4 Bb5 Nbd7 Be2|Scandinavian Defense: Portuguese Gambit, Lusophobe Variation",
+  "e4 d5 exd5 Nf6 d4 Bg4 Bb5 c6|Scandinavian Defense: Portuguese Gambit, Elbow Variation", "e4 d5 exd5 Nf6 d4 Bg4 f3 Bf5 Bb5 Nbd7 Nc3|Scandinavian Defense: Portuguese Gambit, Melbourne Shuffle Variation",
+  "e4 d5 exd5 Nf6 d4 Bg4 f3 Bf5 Bb5 Nbd7 c4|Scandinavian Defense: Portuguese Gambit, Jadoul Variation", "e4 d5 exd5 Nf6 d4 Bg4 f3 Bf5 c4|Scandinavian Defense: Portuguese Gambit, Banker Variation",
+  "e4 d5 exd5 Nf6 d4 Bg4 f3 Bf5 g4|Scandinavian Defense: Portuguese Gambit, Correspondence Refutation", "e4 d5 exd5 Nf6 d4 Nxd5|Scandinavian Defense: Marshall Variation",
+  "e4 d5 exd5 Nf6 d4 Nxd5 Nf3 g6|Scandinavian Defense: Richter Variation", "e4 d5 exd5 Nf6 d4 Nxd5 c4 Nb4|Scandinavian Defense: Kiel Variation",
+  "e4 d5 exd5 Qxd5 Nc3 Qa5|Scandinavian Defense: Main Line", "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 Bf5|Scandinavian Defense: Classical Variation",
+  "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 Bf5 Ne5 c6 g4|Scandinavian Defense: Gr\u00fcnfeld Variation", "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 Bg4 h3|Scandinavian Defense: Lasker Variation",
+  "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 e5|Scandinavian Defense: Anderssen Counterattack", "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 e5 Nf3|Scandinavian Defense: Anderssen Counterattack, Goteborg System",
+  "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 e5 Nf3 Bg4|Scandinavian Defense: Anderssen Counterattack, Collijn Variation", "e4 d5 exd5 Qxd5 Nc3 Qd6|Scandinavian Defense: Gubinsky-Melts Defense",
+  "e4 d5 exd5 Qxd5 Nc3 Qd6 d4 Nf6 Nf3 a6|Scandinavian Defense: Bronstein Variation", "e4 d5 exd5 Qxd5 Nc3 Qd6 d4 c6|Scandinavian Defense: Schiller-Pytel Variation",
+  "e4 d5 exd5 c6|Scandinavian Defense: Blackburne-Kloosterboer Gambit", "e4 d5 exd5 c6 dxc6 Nxc6|Scandinavian Defense: Blackburne Gambit",
+  "e4 d5 exd5 c6 dxc6 e5|Scandinavian Defense: Kloosterboer Gambit", "e4 d5 exd5 e5 dxe6 Bxe6|Scandinavian Defense: Boehnke Gambit",
+  "e4 d6 d4 Nd7|Rat Defense: Antal Defense", "e4 d6 d4 Nf6 Nc3 Nbd7|Lion Defense",
+  "e4 d6 d4 Nf6 Nc3 g6|Pirc Defense", "e4 d6 d4 Nf6 Nc3 g6 Bc4|Pirc Defense: Kholmov System",
+  "e4 d6 d4 Nf6 Nc3 g6 Be2 Bg7 g4|Pirc Defense: Chinese Variation", "e4 d6 d4 Nf6 Nc3 g6 Be2 Bg7 h4|Pirc Defense: Bayonet Attack",
+  "e4 d6 d4 Nf6 Nc3 g6 Be3 c6 Qd2|Pirc Defense: 150 Attack", "e4 d6 d4 Nf6 Nc3 g6 Bg5|Pirc Defense: Byrne Variation",
+  "e4 d6 d4 Nf6 Nc3 g6 Nf3 Bg7|Pirc Defense: Classical Variation", "e4 d6 d4 Nf6 Nc3 g6 f4 Bg7 Nf3 O-O|Pirc Defense: Austrian Attack",
+  "e4 d6 d4 Nf6 Nc3 g6 g3|Pirc Defense: Sveshnikov System", "e4 d6 d4 e5|King's Pawn Game: Mar\u00f3czy Defense",
+  "e4 d6 d4 f5|Rat Defense: Balogh Defense", "e4 d6 f4 d5 exd5 Nf6|Rat Defense: Fuller Gambit",
+  "e4 e5 Nc3 Nc6 f4 exf4 Nf3 g5 Bc4 g4 O-O|Vienna Game: Hamppe-Muzio Gambit", "e4 e5 Nc3 Nc6 f4 exf4 Nf3 g5 h4 g4 Ng5|Vienna Gambit, with Max Lange Defense: Hamppe-Allgaier Gambit",
+  "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4|Ruy Lopez: Open", "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O d5|Ruy Lopez: Central Countergambit",
+  "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O g6|Ruy Lopez: Brix Variation", "e4 e5 Nf3 Nc6 Bc4 Bc5 Nc3 Nf6|Four Knights Game: Italian Variation",
+  "e4 e5 Nf3 Nc6 Bc4 Bc5 Nc3 Nf6 O-O O-O|Italian Game: Giuoco Pianissimo", "e4 e5 Nf3 Nc6 Be2 Nf6 d4|King's Pawn Game: Tayler Opening",
+  "e4 e5 Nf3 Nc6 Nc3 Bb4|Three Knights Opening", "e4 e5 Nf3 Nc6 c3 Nf6 d4 Nxe4 d5 Bc5|Ponziani Opening: Vukovic Gambit",
+  "e4 e5 Nf3 Nc6 d3 f5 exf5|Latvian Gambit: Clam Gambit", "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Qh4 Nb5 Bb4 Bd2|Scotch Game",
+  "e4 e5 Nf3 Nf6 Bc4 Nxe4 Nc3|Bishop's Opening: Boden-Kieseritzky Gambit", "e4 e5 Nf3 Nf6 Nxe5 d6|Petrov's Defense",
+  "e4 e5 Nf3 Nf6 Nxe5 d6 Nf3|Petrov's Defense", "e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4|Petrov's Defense",
+  "e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 Qe2|Petrov's Defense: Cozio Attack", "e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 c4|Petrov's Defense: Kaufmann Attack",
+  "e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d3|Petrov's Defense: French Attack", "e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4|Petrov's Defense: Classical Attack",
+  "e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7|Philidor Defense: Lion Variation", "e4 e5 Nf3 f5 Nxe5 Qf6 d4 d6 Nc4 fxe4 Be2|Latvian Gambit Accepted: Bronstein Attack",
+  "e4 e5 d4 exd4 Qxd4 Nc6 Qe3 Bb4 c3 Be7|Center Game: Charousek Variation", "e4 e5 d4 exd4 c3 dxc3|Danish Gambit Accepted",
+  "e4 e5 f4 d5 Nc3 dxe4 Nxe4|Van Geet Opening: Gr\u00fcnfeld Defense, Steiner Gambit", "e4 e5 f4 d5 exd5 e4 d3 Nf6 dxe4 Nxe4 Qe2|King's Gambit Declined: Falkbeer Countergambit, Charousek Gambit",
+  "e4 e5 f4 exf4 Nf3 g5 Bc4 Bg7 O-O|King's Gambit Accepted: Hanstein Gambit", "e4 e5 f4 exf4 Nf3 g5 Bc4 Bg7 d4 d6 c3|King's Gambit Accepted: Mayet Gambit",
+  "e4 e5 f4 exf4 Nf3 g5 Bc4 g4 Bxf7|King's Gambit Accepted: Lolli Gambit", "e4 e5 f4 exf4 Nf3 g5 Bc4 g4 Nc3|King's Gambit Accepted: McDonnell Gambit",
+  "e4 e5 f4 exf4 Nf3 g5 Bc4 g4 Ne5|King's Gambit Accepted: Salvio Gambit", "e4 e5 f4 exf4 Nf3 g5 Bc4 g4 d4|King's Gambit Accepted: Ghulam-Kassim Gambit",
+  "e4 e5 f4 exf4 Nf3 g5 Bc4 g4 d4 gxf3 Bxf4|King's Gambit Accepted: Kotov Gambit", "e4 e5 f4 exf4 Nf3 g5 Bc4 g4 d4 gxf3 Qxf3|King's Gambit Accepted: Ghulam-Kassim Gambit",
+  "e4 e5 f4 exf4 Nf3 g5 Bc4 g4 h4|King's Gambit Accepted: Australian Gambit", "e4 e5 f4 exf4 Nf3 g5 d4 g4 Ne5|King's Gambit Accepted: S\u00f6rensen Gambit",
+  "e4 e6 Nc3 d5 f4|French Defense: Pelikan Variation", "e4 e6 Nf3 d5 Nc3|French Defense: Two Knights Variation",
+  "e4 e6 Nf3 d5 e5 c5 b4|French Defense: Wing Gambit", "e4 e6 Nf3 f5|French Defense: Knight Variation, Franco-Hiva Gambit",
+  "e4 e6 b3 d5 Bb2|French Defense: Horwitz Attack, Papa-Ticulat Gambit", "e4 e6 b4 Bxb4 e5|French Defense: Banzai-Leong Gambit, Pinova Gambit",
+  "e4 e6 c4 d5 cxd5 exd5 Qb3|French Defense: Orthoschnapp Gambit", "e4 e6 d3 d5 Nd2 Nf6 Ngf3 Nc6 Be2|French Defense: Reversed Philidor Formation",
+  "e4 e6 d3 f5|French Defense: King's Indian Attack, Franco-Hiva Gambit", "e4 e6 d4 Nf6|French Defense: Mediterranean Defense",
+  "e4 e6 d4 a6|French Defense: St. George Defense", "e4 e6 d4 a6 Nf3 b5 Bd3 c5 c3 Bb7 O-O Nf6|French Defense: St. George Defense, Traditional Line",
+  "e4 e6 d4 a6 c4|French Defense: St. George Defense, Three Pawn Attack", "e4 e6 d4 a6 c4 b5|French Defense: St. George Defense, Sanky-George Gambit",
+  "e4 e6 d4 a6 c4 b5 cxb5 axb5|French Defense: St. George Defense, St. George Gambit", "e4 e6 d4 b5|French Defense: Baeuerle Gambit",
+  "e4 e6 d4 c5|French Defense: Franco-Sicilian Defense", "e4 e6 d4 c5 d5|Benoni Defense: French Benoni",
+  "e4 e6 d4 d5 Nc3 Bb4|French Defense: Winawer Variation", "e4 e6 d4 d5 Nc3 Bb4 Ne2 dxe4 a3 Bxc3|French Defense: Winawer Variation, Alekhine Gambit Accepted",
+  "e4 e6 d4 d5 Nc3 Nf6|French Defense: Classical Variation", "e4 e6 d4 d5 Nc3 Nf6 Be3|French Defense: Henneberger Variation",
+  "e4 e6 d4 d5 Nc3 Nf6 Bg5 Bb4|French Defense: McCutcheon Variation", "e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7 Bxe7 Qxe7|French Defense: Classical Variation",
+  "e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7 h4|French Defense: Alekhine-Chatard Attack", "e4 e6 d4 d5 Nc3 Nf6 Bg5 dxe4 Nxe4 Be7|French Defense: Classical Variation",
+  "e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 f4 c5 Nf3|French Defense: Steinitz Variation", "e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 f4 c5 dxc5 Nc6|French Defense: Steinitz Variation",
+  "e4 e6 d4 f5|French Defense: Franco-Hiva Gambit", "e4 e6 d4 f5 exf5|French Defense: Franco-Hiva Gambit Accepted",
+  "e4 e6 f4 d5 Nf3 dxe4|French Defense: La Bourdonnais Variation, Reuter Gambit", "e4 g6 d4 Bg7|Modern Defense",
+  "e4 g6 d4 Bg7 Nc3 c5|Modern Defense: Modern Pterodactyl", "e4 g6 d4 Bg7 Nc3 c5 Nf3 Qa5 Be2 d6|Pterodactyl Defense: Sicilian, Quetzalcoatlus",
+  "e4 g6 d4 Bg7 Nc3 c5 d5 Bxc3 bxc3 Qa5|Pterodactyl Defense: Eastern, Benoni Pteranodon", "e4 g6 d4 Bg7 Nc3 c5 dxc5 Bxc3 bxc3 Qa5|Pterodactyl Defense: Eastern, Pteranodon",
+  "e4 g6 d4 Bg7 Nc3 c6 Bc4 d6 Qe2|Modern Defense: Anti-Modern", "e4 g6 d4 Bg7 Nc3 c6 f4 d5 e5 h5|Modern Defense: Gurgenidze Defense",
+  "e4 g6 d4 Bg7 Nc3 d6|Modern Defense: Standard Defense", "e4 g6 d4 Bg7 Nc3 d6 Nf3|Modern Defense: Two Knights Variation",
+  "e4 g6 d4 Bg7 Nc3 d6 f4|Modern Defense: Pseudo-Austrian Attack", "e4 g6 d4 Nf6|Modern Defense: Norwegian Defense",
+  "e4 g6 d4 Nf6 e5 Nh5 Be2 d6|Modern Defense: Norwegian Defense, Norwegian Gambit", "e4 g6 d4 Nh6 Nc3 f5 Bxh6 Bxh6 exf5 O-O|Modern Defense: Masur Gambit",
+  "e4 g6 d4 d6 Nc3 c6|Rat Defense: Accelerated Gurgenidze", "e4 g6 d4 f5|Modern Defense: Fianchetto Gambit",
+  "f3 e5 e4 Nf6 Bc4|Barnes Opening: Walkerling", "f4 d5 e4 dxe4 Nc3 Nf6 Nge2|Bird Opening: Williams-Zilbermints Gambit",
+  "f4 d5 e4 dxe4 Nc3 Nf6 Qe2|Bird Opening: Williams Gambit", "f4 e5 fxe5 d6 exd6 Bxd6 Nf3 Nh6 d4|Bird Opening: From's Gambit, Lipke Variation",
+  "f4 e5 fxe5 d6 exd6 Bxd6 Nf3 g5|Bird Opening: From's Gambit, Lasker Variation", "g3 d5 Bg2 e5 c4 dxc4 b3|Hungarian Opening: Winterberg Gambit",
+  "g4 d5 Bg2 Bxg4 c4 d4|Grob Opening: Romford Countergambit", "g4 d5 Bg2 c6|Grob Opening: Grob Gambit Declined",
+  "g4 d5 Bg2 c6 g5|Grob Opening: Spike Attack", "g4 d5 e4 dxe4 Nc3|Grob Opening: Zilbermints Gambit",
+  "g4 d5 h3 e5 Bg2 c6|Grob Opening: Keene Defense", "h4 d5 d4 c5 Nf3 cxd4 c3|K\u00e1das Opening: K\u00e1das Gambit"
+];
+var BOOK_LINES = OPENING_LINES.map(function (entry) {
+  var cut = entry.lastIndexOf('|');
+  return { sans: entry.slice(0, cut).split(' '), name: entry.slice(cut + 1) };
+});
+function stripSAN(san) { return san.replace(/[+#]+$/, ''); }
+function bookCandidates(history) {
+  /* Next book moves after the SAN history, with line counts. */
+  var counts = {};
+  BOOK_LINES.forEach(function (line) {
+    if (line.sans.length <= history.length) return;
+    for (var i = 0; i < history.length; i++) {
+      if (line.sans[i] !== stripSAN(history[i])) return;
+    }
+    var next = line.sans[history.length];
+    counts[next] = (counts[next] || 0) + 1;
+  });
+  return Object.keys(counts).map(function (san) {
+    return { san: san, count: counts[san] };
+  });
+}
+function openingName(history) {
+  /* Name of the opening the SAN history has reached, or null.
+     Exact named line first, then a shared opening family among
+     the book lines still possible, then shorter prefixes. */
+  if (!history || !history.length) return null;
+  var hist = history.map(stripSAN);
+  for (var len = hist.length; len >= 2; len--) {
+    var prefix = hist.slice(0, len), exact = null, families = {};
+    BOOK_LINES.forEach(function (line) {
+      for (var i = 0; i < len; i++) if (line.sans[i] !== prefix[i]) return;
+      if (line.sans.length === len &&
+          (!exact || line.name.length < exact.length)) exact = line.name;
+      var fam = line.name.split(':')[0].split(',')[0];
+      families[fam] = (families[fam] || 0) + 1;
+    });
+    if (exact) return exact;
+    if (len === hist.length) {
+      /* Majority family wins (a few transposed lines may carry a
+         different family name, e.g. after 1.e4 c5). */
+      var best = null, bestCount = 0, total = 0;
+      Object.keys(families).forEach(function (fam) {
+        total += families[fam];
+        if (families[fam] > bestCount) { best = fam; bestCount = families[fam]; }
+      });
+      if (best && bestCount * 5 >= total * 3) return best;
+    }
+  }
+  return null;
+}
+var BOOK_DEPTH = { easy: 6, medium: 10, hard: 14 };
+function bookMove(s, difficulty, rand, history) {
+  var limit = BOOK_DEPTH[difficulty] || BOOK_DEPTH.medium;
+  if (!history || history.length >= limit) return null;
+  /* Easy sometimes leaves the book early instead of playing
+     perfect opening moves. */
+  if (difficulty === 'easy' && history.length >= 4 && rand() < 0.4) return null;
+  var cands = bookCandidates(history);
+  if (!cands.length) return null;
+  var legal = legalMoves(s), options = [];
+  cands.forEach(function (c) {
+    var mv = legal.filter(function (m) {
+      return stripSAN(moveToSAN(s, m)) === c.san;
+    })[0];
+    if (mv) options.push({ move: mv, weight: Math.pow(c.count, 0.75) });
+  });
+  if (!options.length) return null;
+  var total = options.reduce(function (a, o) { return a + o.weight; }, 0);
+  var pick = rand() * total;
+  for (var i = 0; i < options.length; i++) {
+    pick -= options[i].weight;
+    if (pick <= 0) return options[i].move;
+  }
+  return options[options.length - 1].move;
+}
+function findBestMove(s, difficulty, rand, history) {
   rand = rand || Math.random;
+  if (history === undefined) {
+    history = positionKey(s) === positionKey(initialState()) ? [] : null;
+  }
+  if (history) {
+    var fromBook = bookMove(s, difficulty, rand, history);
+    if (fromBook) return fromBook;
+  }
   var cfg = DIFFICULTY[difficulty] || DIFFICULTY.medium;
   var moves = orderMoves(legalMoves(s));
   if (!moves.length) return null;
@@ -655,7 +1029,9 @@ if (typeof module !== 'undefined' && module.exports) {
     initialState: initialState, parseFEN: parseFEN, legalMoves: legalMoves,
     makeMove: makeMove, perft: perft, gameStatus: gameStatus, inCheck: inCheck,
     moveToSAN: moveToSAN, evaluate: evaluate, findBestMove: findBestMove,
-    sqName: sqName, DIFFICULTY: DIFFICULTY, VALUES: VALUES, GLYPHS: GLYPHS
+    sqName: sqName, DIFFICULTY: DIFFICULTY, VALUES: VALUES, GLYPHS: GLYPHS,
+    OPENING_LINES: OPENING_LINES, bookCandidates: bookCandidates,
+    bookMove: bookMove, openingName: openingName
   };
 }
 
@@ -697,6 +1073,7 @@ if (typeof document !== 'undefined') (function () {
   var playerColor = 'w', orientation = 'w', difficulty = 'medium';
   var gameOver = false, thinking = false, pendingPromo = null;
   var lastMove = null, repetition = {};
+  var currentOpening = null;
 
   function el(id) { return document.getElementById(id); }
 
@@ -704,6 +1081,7 @@ if (typeof document !== 'undefined') (function () {
     state = initialState();
     history = []; notations = []; selected = -1; legalCache = [];
     gameOver = false; thinking = false; pendingPromo = null; lastMove = null;
+    currentOpening = null;
     orientation = playerColor;
     repetition = {}; repetition[positionKey(state)] = 1;
     el('overlay-over').hidden = true;
@@ -753,6 +1131,12 @@ if (typeof document !== 'undefined') (function () {
     renderCaptured();
     renderMoves();
     renderStatus();
+    if (!notations.length) currentOpening = null;
+    else {
+      var opening = openingName(notations);
+      if (opening) currentOpening = opening;
+    }
+    el('opening').textContent = currentOpening || '';
     el('btn-undo').disabled = thinking || history.length === 0;
   }
 
@@ -906,7 +1290,7 @@ if (typeof document !== 'undefined') (function () {
     if (gameOver || state.turn === playerColor) return;
     thinking = true; render();
     setTimeout(function () {
-      var m = findBestMove(state, difficulty);
+      var m = findBestMove(state, difficulty, Math.random, notations.slice());
       thinking = false;
       if (m) playMove(m); else render();
     }, 350);
