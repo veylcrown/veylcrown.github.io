@@ -1,0 +1,965 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#09090b">
+<meta name="description" content="Veylcrown Chess — play chess against the computer in the gothic metal world of Veylcrown. Claim the crown.">
+<title>Veylcrown Chess — Gothic Metal Chess</title>
+<link rel="icon" type="image/webp" sizes="512x512" href="images/favicon-512.webp">
+<link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png">
+<style>
+  :root{
+    --bg:#070709; --charcoal:#141419; --panel:#101016ee;
+    --purple:#5b21b6; --purple-bright:#8b5cf6; --crimson:#b91c1c; --crimson-bright:#ef4444;
+    --gold:#c9a45c; --text:#ece7df; --muted:#a49dab; --line:#ffffff1f;
+    --board:min(94vw,520px);
+    --sq-light:#d9c6e8; --sq-dark:#3b2150;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:Georgia,'Times New Roman',serif;overscroll-behavior:none}
+  body{min-height:100dvh;display:flex;flex-direction:column;align-items:center;
+    padding:14px 12px calc(18px + env(safe-area-inset-bottom));position:relative;overflow-x:hidden}
+  /* Animated gothic backdrop: the site's hero loop (dark red eclipse,
+     floating crown, gothic castle) locked behind a dark shade, radial
+     glows and drifting ember particles — same treatment as the former
+     Snake page. If the video cannot load (e.g. the file opened locally
+     without the images/ folder) the gradient layers alone still give
+     the same dark gothic look. */
+  .bg-video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;
+    object-position:center 38%;z-index:-3;pointer-events:none !important;
+    -webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+  .bg-video::-webkit-media-controls{display:none !important}
+  .bg-video::-webkit-media-controls-enclosure{display:none !important}
+  .bg-video::-webkit-media-controls-panel{display:none !important}
+  .bg-video::-webkit-media-controls-play-button{display:none !important}
+  .bg-video::-webkit-media-controls-start-playback-button{display:none !important}
+  /* Transparent shield above the video, below all game content: catches
+     every tap outside the game so the video can never be tapped,
+     long-pressed or opened in fullscreen (iOS/webview quirk). */
+  .bg-shield{position:fixed;inset:0;z-index:0;background:transparent;
+    -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:none}
+  .backdrop{position:fixed;inset:0;z-index:-2;pointer-events:none !important;background:
+    radial-gradient(1100px 600px at 50% -10%,#3b076466,transparent 60%),
+    radial-gradient(900px 520px at 85% 110%,#7f1d1d4d,transparent 60%),
+    radial-gradient(700px 500px at 8% 90%,#1e1b4b59,transparent 60%),
+    linear-gradient(180deg,rgba(5,5,8,.62),rgba(5,5,8,.78) 55%,rgba(5,5,8,.9));
+    animation:breath 9s ease-in-out infinite alternate}
+  @keyframes breath{from{filter:brightness(.92)}to{filter:brightness(1.12)}}
+  #particles{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.75}
+  @media (prefers-reduced-motion:reduce){
+    .backdrop{animation:none}.bg-video{display:none}
+    .sq.check .piece{animation:none}
+  }
+
+  header,.panel,.stage,.controls,footer{position:relative;z-index:1}
+  header{text-align:center;margin:4px 0 8px;text-shadow:0 2px 14px #000,0 0 30px #000000aa}
+  .brand{font-size:.72rem;letter-spacing:.42em;color:var(--muted);text-transform:uppercase}
+  .brand b{color:var(--crimson-bright);font-weight:normal}
+  h1{margin:2px 0 0;font-size:clamp(1.9rem,7vw,3rem);letter-spacing:.14em;font-weight:normal;
+     text-transform:uppercase;text-shadow:0 0 22px #7c3aed88,0 0 46px #b91c1c55}
+  h1 .chess-word{color:var(--crimson-bright)}
+  .tagline{color:var(--muted);font-style:italic;font-size:.92rem;margin-top:2px}
+
+  .panel{width:var(--board);background:var(--panel);border:1px solid var(--line);
+    border-radius:12px;padding:10px 12px;margin:8px 0;
+    box-shadow:0 0 18px #00000088,inset 0 0 12px #5b21b622}
+  .status{font-size:1.05rem;text-align:center;min-height:1.4em;letter-spacing:.04em}
+  .status .thinking{color:var(--gold);font-style:italic}
+  .captured{display:flex;justify-content:space-between;gap:8px;min-height:1.7em;
+    font-size:1.25rem;line-height:1.35}
+  .captured .side{white-space:nowrap;overflow:hidden}
+  .captured .diff{color:var(--gold);font-size:.85rem;vertical-align:middle}
+  .cap-w{color:#f5efe0;text-shadow:0 0 3px #000,1px 1px 2px #000,-1px -1px 2px #000}
+  .cap-b{color:#17101f;text-shadow:0 0 3px #d9c6e8,1px 1px 2px #d9c6e8,-1px -1px 2px #d9c6e8}
+
+  .stage{position:relative;width:var(--board)}
+  .board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);
+    width:var(--board);height:var(--board);border-radius:12px;overflow:hidden;
+    border:1px solid #8b5cf655;box-shadow:0 0 0 4px #00000066,0 0 34px #5b21b655,0 0 70px #b91c1c33;
+    touch-action:none;user-select:none;-webkit-user-select:none}
+  .sq{position:relative;display:flex;align-items:center;justify-content:center;
+    cursor:pointer;padding:0;border:0;font-family:inherit}
+  .sq.light{background:linear-gradient(145deg,#e6d5f2,var(--sq-light) 55%,#c3a6dd)}
+  .sq.dark{background:linear-gradient(145deg,#4a2a63,var(--sq-dark) 55%,#2a153d)}
+  .sq .coord{position:absolute;font-size:.58rem;opacity:.75;pointer-events:none;
+    font-family:system-ui,sans-serif}
+  .sq.light .coord{color:#4a2a63}
+  .sq.dark .coord{color:#d9c6e8}
+  .sq .coord.file{right:3px;bottom:2px}
+  .sq .coord.rank{left:3px;top:2px}
+  .piece{font-size:calc(var(--board)/10.2);line-height:1;pointer-events:none;
+    transform:translateY(-2%)}
+  /* Filled Unicode glyphs for both armies: ivory pieces with a dark
+     outline and soft glow vs near-black pieces with a pale outline,
+     so the sides stay unmistakable on light and dark squares alike. */
+  .piece.w{color:#f7f1e1;
+    text-shadow:0 0 2px #1a0f24,1.5px 1.5px 2px #1a0f24,-1.5px -1.5px 2px #1a0f24,
+      1.5px -1.5px 2px #1a0f24,-1.5px 1.5px 2px #1a0f24,0 3px 6px #00000088,
+      0 0 14px #c9a45c66}
+  .piece.b{color:#140c1e;
+    text-shadow:0 0 2px #e6d5f2,1.5px 1.5px 2px #e6d5f2,-1.5px -1.5px 2px #e6d5f2,
+      1.5px -1.5px 2px #e6d5f2,-1.5px 1.5px 2px #e6d5f2,0 3px 6px #000000aa,
+      0 0 14px #ef444455}
+  .sq.last::after{content:"";position:absolute;inset:0;background:#c9a45c55;pointer-events:none}
+  .sq.selected{box-shadow:inset 0 0 0 3px var(--gold),inset 0 0 18px #c9a45c88}
+  .sq.legal::before{content:"";position:absolute;width:26%;height:26%;border-radius:50%;
+    background:#1a0f2488;box-shadow:0 0 0 2px #c9a45c99,0 0 10px #c9a45c66;pointer-events:none;z-index:1}
+  .sq.capture::before{content:"";position:absolute;inset:4%;border-radius:50%;
+    border:calc(var(--board)/110) solid #ef4444cc;box-shadow:0 0 12px #ef444488,inset 0 0 12px #ef444455;
+    pointer-events:none;z-index:1}
+  .sq.check{background:radial-gradient(circle,#ef4444dd 20%,#7f1d1d 75%) !important}
+  .sq.check .piece{animation:pulse 1s ease-in-out infinite alternate}
+  @keyframes pulse{from{filter:brightness(1)}to{filter:brightness(1.35)}}
+  .sq:focus-visible{outline:2px solid var(--gold);outline-offset:-2px;z-index:2}
+
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:14px;text-align:center;padding:20px;border-radius:12px;z-index:3;
+    background:radial-gradient(closest-side,#0a0a12d9,#050508f2);backdrop-filter:blur(2px)}
+  .overlay[hidden]{display:none}
+  .overlay h2{margin:0;font-size:clamp(1.4rem,6vw,2rem);letter-spacing:.16em;font-weight:normal;
+    text-transform:uppercase;text-shadow:0 0 18px #b91c1c99}
+  .overlay p{margin:0;color:var(--muted);max-width:360px;line-height:1.5}
+  .promo-row{display:flex;gap:10px}
+  .promo-btn{appearance:none;cursor:pointer;border-radius:12px;width:64px;height:64px;
+    font-size:2.6rem;line-height:1;background:#1b1226;border:1px solid #8b5cf677;
+    box-shadow:0 0 16px #5b21b655}
+  .promo-btn:active{transform:scale(.96)}
+
+  .controls{width:var(--board);display:flex;flex-direction:column;gap:10px;margin-top:12px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+  .row .lbl{font-size:.68rem;letter-spacing:.28em;text-transform:uppercase;color:var(--muted);
+    width:100%;text-align:center}
+  .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+  .seg button{appearance:none;border:0;cursor:pointer;background:transparent;color:var(--muted);
+    padding:10px 18px;font-family:inherit;font-size:.85rem;letter-spacing:.14em;text-transform:uppercase}
+  .seg button.active{background:linear-gradient(180deg,#7f1d1d,#450a0a);color:#fff;
+    box-shadow:inset 0 0 12px #ef444455}
+  .btn{appearance:none;border:1px solid #ef444488;cursor:pointer;color:#fff;
+    background:linear-gradient(180deg,#7f1d1d,#450a0a);border-radius:10px;
+    padding:12px 26px;font-family:inherit;font-size:.95rem;letter-spacing:.22em;text-transform:uppercase;
+    box-shadow:0 0 20px #b91c1c55,inset 0 1px 0 #ffffff33;transition:transform .12s,box-shadow .12s}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.45;cursor:default}
+  .btn.ghost{background:#14141ccc;border-color:var(--line);box-shadow:none;color:var(--text);
+    padding:11px 20px;font-size:.82rem}
+  .btn:focus-visible,.seg button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+  .history{width:var(--board);margin-top:12px}
+  .history h3{margin:0 0 6px;font-size:.68rem;letter-spacing:.3em;text-transform:uppercase;
+    color:var(--muted);font-weight:normal;text-align:center}
+  .moves{max-height:132px;overflow-y:auto;background:var(--panel);border:1px solid var(--line);
+    border-radius:12px;padding:8px 14px;font-size:.92rem;line-height:1.65;
+    font-variant-numeric:tabular-nums}
+  .moves table{border-collapse:collapse;width:100%}
+  .moves td{padding:0 6px;vertical-align:top}
+  .moves td.no{color:var(--muted);width:2.4em;text-align:right}
+  .moves td.mv{width:42%}
+  .moves .empty{color:var(--muted);font-style:italic;text-align:center}
+
+  footer{margin-top:18px;text-align:center;color:var(--muted);font-size:.85rem;line-height:1.7;
+    text-shadow:0 2px 12px #000,0 0 24px #000000aa}
+  footer a{color:var(--gold);text-decoration:none}
+  footer a:hover{text-decoration:underline}
+  .keys{font-size:.78rem;color:#7d7689}
+</style>
+</head>
+<body>
+<video class="bg-video" autoplay muted loop playsinline webkit-playsinline
+       disablepictureinpicture disableremoteplayback
+       controlslist="nodownload nofullscreen noremoteplayback"
+       preload="metadata" poster="images/metal.webp" aria-hidden="true" tabindex="-1">
+  <source src="images/hero-loop.mp4" type="video/mp4">
+</video>
+<div class="backdrop" aria-hidden="true"></div>
+<div class="bg-shield" aria-hidden="true"></div>
+<canvas id="particles" aria-hidden="true"></canvas>
+
+<header>
+  <div class="brand">Veyl<b>crown</b> presents</div>
+  <h1>Veylcrown <span class="chess-word">Chess</span></h1>
+  <div class="tagline">Face the darkness across the board. Claim the crown.</div>
+</header>
+
+<div class="panel">
+  <div class="captured"><span class="side" id="cap-top"></span><span class="side" id="cap-top-diff"></span></div>
+  <div class="status" id="status" aria-live="polite">Your move</div>
+  <div class="captured"><span class="side" id="cap-bottom"></span><span class="side" id="cap-bottom-diff"></span></div>
+</div>
+
+<div class="stage">
+  <div class="board" id="board" role="grid" aria-label="Veylcrown Chess board"></div>
+  <div class="overlay" id="overlay-promo" hidden>
+    <h2>Choose your weapon</h2>
+    <p>Your pawn reaches the far shore of darkness. What shall it become?</p>
+    <div class="promo-row" id="promo-row"></div>
+  </div>
+  <div class="overlay" id="overlay-over" hidden>
+    <h2 id="over-title">Checkmate</h2>
+    <p id="over-text"></p>
+    <button class="btn" id="btn-again" type="button">New Game</button>
+  </div>
+</div>
+
+<div class="controls">
+  <div class="row">
+    <span class="lbl">Difficulty</span>
+    <div class="seg" id="seg-diff" role="group" aria-label="Difficulty">
+      <button type="button" data-diff="easy">Easy</button>
+      <button type="button" data-diff="medium" class="active">Medium</button>
+      <button type="button" data-diff="hard">Hard</button>
+    </div>
+  </div>
+  <div class="row">
+    <span class="lbl">Play as</span>
+    <div class="seg" id="seg-color" role="group" aria-label="Play as">
+      <button type="button" data-color="w" class="active">White</button>
+      <button type="button" data-color="b">Black</button>
+    </div>
+  </div>
+  <div class="row">
+    <button class="btn" id="btn-new" type="button">New Game</button>
+    <button class="btn ghost" id="btn-undo" type="button">Undo</button>
+    <button class="btn ghost" id="btn-flip" type="button">Flip Board</button>
+  </div>
+</div>
+
+<div class="history">
+  <h3>Moves</h3>
+  <div class="moves" id="moves"><div class="empty">No moves yet — White to play.</div></div>
+</div>
+
+<footer>
+  <a href="./">← Back to Veylcrown</a><br>
+  <span class="keys">Tap a piece, then tap its destination · Full rules: castling, en passant, promotion</span>
+</footer>
+
+<script>
+'use strict';
+/* ============================================================
+   VEYLCROWN CHESS — gothic metal chess vs the computer
+   Pure HTML/CSS/JS. No external dependencies, no binary assets.
+   The engine below is DOM-free and unit-testable in Node
+   (see the export guard at the end of the logic section).
+   Board: 64 squares, index = row*8 + file, row 0 = rank 8.
+   Pieces: 'PNBRQK' = White, 'pnbrqk' = Black, null = empty.
+   ============================================================ */
+
+/* ---------- Pure chess logic (unit-testable, no DOM) ---------- */
+var FILES = 'abcdefgh';
+var VALUES = { p:100, n:320, b:330, r:500, q:900, k:20000 };
+var GLYPHS = { k:'♚', q:'♛', r:'♜', b:'♝', n:'♞', p:'♟' };
+/* Piece-square tables, White's perspective, a8..h1. */
+var PST = {
+  p:[ 0, 0, 0, 0, 0, 0, 0, 0,
+     50,50,50,50,50,50,50,50,
+     10,10,20,30,30,20,10,10,
+      5, 5,10,25,25,10, 5, 5,
+      0, 0, 0,20,20, 0, 0, 0,
+      5,-5,-10, 0, 0,-10,-5, 5,
+      5,10,10,-20,-20,10,10, 5,
+      0, 0, 0, 0, 0, 0, 0, 0],
+  n:[-50,-40,-30,-30,-30,-30,-40,-50,
+     -40,-20,  0,  0,  0,  0,-20,-40,
+     -30,  0, 10, 15, 15, 10,  0,-30,
+     -30,  5, 15, 20, 20, 15,  5,-30,
+     -30,  0, 15, 20, 20, 15,  0,-30,
+     -30,  5, 10, 15, 15, 10,  5,-30,
+     -40,-20,  0,  5,  5,  0,-20,-40,
+     -50,-40,-30,-30,-30,-30,-40,-50],
+  b:[-20,-10,-10,-10,-10,-10,-10,-20,
+     -10,  0,  0,  0,  0,  0,  0,-10,
+     -10,  0,  5, 10, 10,  5,  0,-10,
+     -10,  5,  5, 10, 10,  5,  5,-10,
+     -10,  0, 10, 10, 10, 10,  0,-10,
+     -10, 10, 10, 10, 10, 10, 10,-10,
+     -10,  5,  0,  0,  0,  0,  5,-10,
+     -20,-10,-10,-10,-10,-10,-10,-20],
+  r:[  0,  0,  0,  0,  0,  0,  0,  0,
+       5, 10, 10, 10, 10, 10, 10,  5,
+      -5,  0,  0,  0,  0,  0,  0, -5,
+      -5,  0,  0,  0,  0,  0,  0, -5,
+      -5,  0,  0,  0,  0,  0,  0, -5,
+      -5,  0,  0,  0,  0,  0,  0, -5,
+      -5,  0,  0,  0,  0,  0,  0, -5,
+       0,  0,  0,  5,  5,  0,  0,  0],
+  q:[-20,-10,-10, -5, -5,-10,-10,-20,
+     -10,  0,  0,  0,  0,  0,  0,-10,
+     -10,  0,  5,  5,  5,  5,  0,-10,
+      -5,  0,  5,  5,  5,  5,  0, -5,
+       0,  0,  5,  5,  5,  5,  0, -5,
+     -10,  5,  5,  5,  5,  5,  0,-10,
+     -10,  0,  5,  0,  0,  0,  0,-10,
+     -20,-10,-10, -5, -5,-10,-10,-20],
+  k:[-30,-40,-40,-50,-50,-40,-40,-30,
+     -30,-40,-40,-50,-50,-40,-40,-30,
+     -30,-40,-40,-50,-50,-40,-40,-30,
+     -30,-40,-40,-50,-50,-40,-40,-30,
+     -20,-30,-30,-40,-40,-30,-30,-20,
+     -10,-20,-20,-20,-20,-20,-20,-10,
+      20, 20,  0,  0,  0,  0, 20, 20,
+      20, 30, 10,  0,  0, 10, 30, 20]
+};
+var KNIGHT_D = [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+var KING_D = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+var BISHOP_D = [[1,1],[1,-1],[-1,1],[-1,-1]];
+var ROOK_D = [[1,0],[-1,0],[0,1],[0,-1]];
+
+function sqName(sq) { return FILES[sq % 8] + (8 - Math.floor(sq / 8)); }
+function isWhitePiece(p) { return p !== null && p === p.toUpperCase(); }
+function colorOf(p) { return isWhitePiece(p) ? 'w' : 'b'; }
+function opp(c) { return c === 'w' ? 'b' : 'w'; }
+
+function initialState() {
+  return parseFEN('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+}
+function parseFEN(fen) {
+  var parts = fen.trim().split(/\s+/);
+  var rows = parts[0].split('/');
+  var board = new Array(64).fill(null);
+  for (var r = 0; r < 8; r++) {
+    var f = 0;
+    for (var i = 0; i < rows[r].length; i++) {
+      var ch = rows[r][i];
+      if (ch >= '1' && ch <= '8') f += +ch;
+      else { board[r * 8 + f] = ch; f++; }
+    }
+  }
+  var cast = parts[2] || '-';
+  var ep = -1;
+  if (parts[3] && parts[3] !== '-') {
+    ep = (8 - +parts[3][1]) * 8 + FILES.indexOf(parts[3][0]);
+  }
+  return {
+    board: board,
+    turn: parts[1] === 'b' ? 'b' : 'w',
+    castling: {
+      K: cast.indexOf('K') >= 0, Q: cast.indexOf('Q') >= 0,
+      k: cast.indexOf('k') >= 0, q: cast.indexOf('q') >= 0
+    },
+    ep: ep,
+    halfmove: parts[4] ? +parts[4] : 0,
+    fullmove: parts[5] ? +parts[5] : 1
+  };
+}
+function positionKey(s) {
+  var cast = (s.castling.K ? 'K' : '') + (s.castling.Q ? 'Q' : '') +
+             (s.castling.k ? 'k' : '') + (s.castling.q ? 'q' : '');
+  return s.board.map(function (p) { return p || '.'; }).join('') +
+         s.turn + cast + s.ep;
+}
+function cloneState(s) {
+  return {
+    board: s.board.slice(), turn: s.turn,
+    castling: { K: s.castling.K, Q: s.castling.Q, k: s.castling.k, q: s.castling.q },
+    ep: s.ep, halfmove: s.halfmove, fullmove: s.fullmove
+  };
+}
+
+/* Is sq attacked by the given colour ('w'/'b')? */
+function isAttacked(board, sq, by) {
+  var x = sq % 8, y = Math.floor(sq / 8), i, nx, ny, p;
+  /* Pawns: a white pawn attacks upward (decreasing row), so an
+     attacking white pawn sits one row below the target. */
+  var py = by === 'w' ? y + 1 : y - 1;
+  var pawn = by === 'w' ? 'P' : 'p';
+  for (i = -1; i <= 1; i += 2) {
+    nx = x + i;
+    if (nx >= 0 && nx < 8 && py >= 0 && py < 8 && board[py * 8 + nx] === pawn) return true;
+  }
+  var knight = by === 'w' ? 'N' : 'n';
+  for (i = 0; i < 8; i++) {
+    nx = x + KNIGHT_D[i][0]; ny = y + KNIGHT_D[i][1];
+    if (nx >= 0 && nx < 8 && ny >= 0 && ny < 8 && board[ny * 8 + nx] === knight) return true;
+  }
+  var king = by === 'w' ? 'K' : 'k';
+  for (i = 0; i < 8; i++) {
+    nx = x + KING_D[i][0]; ny = y + KING_D[i][1];
+    if (nx >= 0 && nx < 8 && ny >= 0 && ny < 8 && board[ny * 8 + nx] === king) return true;
+  }
+  var sliders = [
+    { dirs: BISHOP_D, pieces: by === 'w' ? 'BQ' : 'bq' },
+    { dirs: ROOK_D,   pieces: by === 'w' ? 'RQ' : 'rq' }
+  ];
+  for (var s = 0; s < 2; s++) {
+    for (i = 0; i < 4; i++) {
+      nx = x; ny = y;
+      while (true) {
+        nx += sliders[s].dirs[i][0]; ny += sliders[s].dirs[i][1];
+        if (nx < 0 || nx > 7 || ny < 0 || ny > 7) break;
+        p = board[ny * 8 + nx];
+        if (p) {
+          if (sliders[s].pieces.indexOf(p) >= 0) return true;
+          break;
+        }
+      }
+    }
+  }
+  return false;
+}
+function findKing(board, color) {
+  var k = color === 'w' ? 'K' : 'k';
+  for (var i = 0; i < 64; i++) if (board[i] === k) return i;
+  return -1;
+}
+function inCheck(s, color) {
+  return isAttacked(s.board, findKing(s.board, color), opp(color));
+}
+
+/* Pseudo-legal moves for the side to move (castling fully checked;
+   other moves are filtered for king safety in legalMoves). */
+function pseudoMoves(s) {
+  var moves = [], board = s.board, turn = s.turn;
+  function add(from, to, extra) {
+    var m = { from: from, to: to, piece: board[from], captured: board[to] || null,
+              promotion: null, castle: null, epCapture: false, doublePush: false };
+    if (extra) for (var k in extra) m[k] = extra[k];
+    moves.push(m);
+  }
+  for (var sq = 0; sq < 64; sq++) {
+    var p = board[sq];
+    if (!p || colorOf(p) !== turn) continue;
+    var x = sq % 8, y = Math.floor(sq / 8), type = p.toLowerCase(), i, nx, ny, to, t;
+    if (type === 'p') {
+      var dir = turn === 'w' ? -1 : 1;
+      var startRow = turn === 'w' ? 6 : 1;
+      var promoRow = turn === 'w' ? 0 : 7;
+      var oneY = y + dir;
+      if (oneY >= 0 && oneY < 8 && !board[oneY * 8 + x]) {
+        if (oneY === promoRow) {
+          ['q', 'r', 'b', 'n'].forEach(function (pr) {
+            add(sq, oneY * 8 + x, { promotion: turn === 'w' ? pr.toUpperCase() : pr });
+          });
+        } else {
+          add(sq, oneY * 8 + x);
+          var twoY = y + 2 * dir;
+          if (y === startRow && !board[twoY * 8 + x]) {
+            add(sq, twoY * 8 + x, { doublePush: true });
+          }
+        }
+      }
+      for (i = -1; i <= 1; i += 2) {
+        nx = x + i; ny = y + dir;
+        if (nx < 0 || nx > 7 || ny < 0 || ny > 7) continue;
+        to = ny * 8 + nx; t = board[to];
+        if (t && colorOf(t) !== turn) {
+          if (ny === promoRow) {
+            ['q', 'r', 'b', 'n'].forEach(function (pr) {
+              add(sq, to, { promotion: turn === 'w' ? pr.toUpperCase() : pr });
+            });
+          } else add(sq, to);
+        } else if (!t && to === s.ep) {
+          /* En passant: the captured pawn sits beside the mover. */
+          var capSq = y * 8 + nx;
+          if (board[capSq] === (turn === 'w' ? 'p' : 'P')) {
+            add(sq, to, { epCapture: true, captured: board[capSq] });
+          }
+        }
+      }
+    } else if (type === 'n' || type === 'k') {
+      var dirs = type === 'n' ? KNIGHT_D : KING_D;
+      for (i = 0; i < 8; i++) {
+        nx = x + dirs[i][0]; ny = y + dirs[i][1];
+        if (nx < 0 || nx > 7 || ny < 0 || ny > 7) continue;
+        to = ny * 8 + nx; t = board[to];
+        if (!t || colorOf(t) !== turn) add(sq, to);
+      }
+      if (type === 'k') addCastling(s, sq, add);
+    } else {
+      var sdirs = type === 'b' ? BISHOP_D : type === 'r' ? ROOK_D : KING_D;
+      for (i = 0; i < sdirs.length; i++) {
+        nx = x; ny = y;
+        while (true) {
+          nx += sdirs[i][0]; ny += sdirs[i][1];
+          if (nx < 0 || nx > 7 || ny < 0 || ny > 7) break;
+          to = ny * 8 + nx; t = board[to];
+          if (!t) add(sq, to);
+          else { if (colorOf(t) !== turn) add(sq, to); break; }
+        }
+      }
+    }
+  }
+  return moves;
+}
+function addCastling(s, kingSq, add) {
+  var turn = s.turn, board = s.board, enemy = opp(turn);
+  var home = turn === 'w' ? 60 : 4; /* e1 / e8 */
+  if (kingSq !== home || inCheck(s, turn)) return;
+  var sides = [
+    { right: turn === 'w' ? 'K' : 'k', rookFrom: home + 3, empty: [home + 1, home + 2],
+      transit: home + 1, dest: home + 2, castle: 'K' },
+    { right: turn === 'w' ? 'Q' : 'q', rookFrom: home - 4, empty: [home - 1, home - 2, home - 3],
+      transit: home - 1, dest: home - 2, castle: 'Q' }
+  ];
+  sides.forEach(function (side) {
+    if (!s.castling[side.right]) return;
+    if (board[side.rookFrom] !== (turn === 'w' ? 'R' : 'r')) return;
+    for (var i = 0; i < side.empty.length; i++) if (board[side.empty[i]]) return;
+    /* The king may not pass through or land on an attacked square. */
+    if (isAttacked(board, side.transit, enemy)) return;
+    if (isAttacked(board, side.dest, enemy)) return;
+    add(kingSq, side.dest, { castle: side.castle });
+  });
+}
+
+/* Apply a move, returning a new state. The input is not mutated. */
+function makeMove(s, m) {
+  var n = cloneState(s), board = n.board;
+  board[m.from] = null;
+  if (m.epCapture) board[Math.floor(m.from / 8) * 8 + (m.to % 8)] = null;
+  board[m.to] = m.promotion || m.piece;
+  if (m.castle === 'K') { board[m.to - 1] = board[m.to + 1]; board[m.to + 1] = null; }
+  if (m.castle === 'Q') { board[m.to + 1] = board[m.to - 2]; board[m.to - 2] = null; }
+  /* Castling rights vanish when king/rook moves or a rook is captured. */
+  if (m.piece === 'K') { n.castling.K = false; n.castling.Q = false; }
+  if (m.piece === 'k') { n.castling.k = false; n.castling.q = false; }
+  if (m.from === 63 || m.to === 63) n.castling.K = false;
+  if (m.from === 56 || m.to === 56) n.castling.Q = false;
+  if (m.from === 7 || m.to === 7) n.castling.k = false;
+  if (m.from === 0 || m.to === 0) n.castling.q = false;
+  n.ep = m.doublePush ? (m.from + m.to) / 2 : -1;
+  n.halfmove = (m.piece.toLowerCase() === 'p' || m.captured) ? 0 : s.halfmove + 1;
+  if (s.turn === 'b') n.fullmove = s.fullmove + 1;
+  n.turn = opp(s.turn);
+  return n;
+}
+function legalMoves(s) {
+  return pseudoMoves(s).filter(function (m) {
+    return !inCheck(makeMove(s, m), s.turn);
+  });
+}
+function perft(s, depth) {
+  if (depth === 0) return 1;
+  var moves = legalMoves(s), nodes = 0;
+  for (var i = 0; i < moves.length; i++) nodes += perft(makeMove(s, moves[i]), depth - 1);
+  return nodes;
+}
+function insufficientMaterial(board) {
+  var rest = [];
+  for (var i = 0; i < 64; i++) {
+    var p = board[i];
+    if (p && p.toLowerCase() !== 'k') rest.push(p.toLowerCase());
+  }
+  if (rest.length === 0) return true;
+  if (rest.length === 1 && (rest[0] === 'b' || rest[0] === 'n')) return true;
+  return false;
+}
+/* 'playing' | 'check' | 'checkmate' | 'stalemate' | 'draw' */
+function gameStatus(s) {
+  var moves = legalMoves(s), check = inCheck(s, s.turn);
+  if (moves.length === 0) return check ? 'checkmate' : 'stalemate';
+  if (s.halfmove >= 100 || insufficientMaterial(s.board)) return 'draw';
+  return check ? 'check' : 'playing';
+}
+
+/* Simple algebraic notation for a legal move in state s. */
+function moveToSAN(s, m) {
+  if (m.castle === 'K' || m.castle === 'Q') {
+    var base = m.castle === 'K' ? 'O-O' : 'O-O-O';
+    return base + sanSuffix(s, m);
+  }
+  var type = m.piece.toLowerCase(), san = '';
+  if (type === 'p') {
+    if (m.captured) san += FILES[m.from % 8] + 'x';
+    san += sqName(m.to);
+    if (m.promotion) san += '=' + m.promotion.toUpperCase();
+  } else {
+    san += type.toUpperCase();
+    /* Disambiguate against other same-type pieces that can also reach. */
+    var others = legalMoves(s).filter(function (o) {
+      return o.piece === m.piece && o.to === m.to && o.from !== m.from;
+    });
+    if (others.length) {
+      var sameFile = others.some(function (o) { return o.from % 8 === m.from % 8; });
+      var sameRank = others.some(function (o) {
+        return Math.floor(o.from / 8) === Math.floor(m.from / 8);
+      });
+      if (!sameFile) san += FILES[m.from % 8];
+      else if (!sameRank) san += (8 - Math.floor(m.from / 8));
+      else san += sqName(m.from);
+    }
+    if (m.captured) san += 'x';
+    san += sqName(m.to);
+  }
+  return san + sanSuffix(s, m);
+}
+function sanSuffix(s, m) {
+  var n = makeMove(s, m);
+  if (!inCheck(n, n.turn)) return '';
+  return legalMoves(n).length === 0 ? '#' : '+';
+}
+
+/* ---------- Engine: negamax + alpha-beta ---------- */
+function evaluate(s) {
+  /* Centipawns from White's perspective. */
+  var score = 0;
+  for (var i = 0; i < 64; i++) {
+    var p = s.board[i];
+    if (!p) continue;
+    var t = p.toLowerCase();
+    if (isWhitePiece(p)) score += VALUES[t] + PST[t][i];
+    else score -= VALUES[t] + PST[t][i ^ 56];
+  }
+  return score;
+}
+function orderMoves(moves) {
+  moves.forEach(function (m) {
+    m._ord = m.captured
+      ? 10 * VALUES[m.captured.toLowerCase()] - VALUES[m.piece.toLowerCase()] / 10
+      : 0;
+    if (m.promotion) m._ord += VALUES[m.promotion.toLowerCase()];
+  });
+  moves.sort(function (a, b) { return b._ord - a._ord; });
+  return moves;
+}
+var MATE = 100000;
+function search(s, depth, alpha, beta, ply) {
+  if (depth === 0) return (s.turn === 'w' ? 1 : -1) * evaluate(s);
+  var moves = orderMoves(legalMoves(s));
+  if (moves.length === 0) {
+    return inCheck(s, s.turn) ? -MATE + ply : 0; /* mate or stalemate */
+  }
+  if (s.halfmove >= 100 || insufficientMaterial(s.board)) return 0;
+  var best = -Infinity;
+  for (var i = 0; i < moves.length; i++) {
+    var sc = -search(makeMove(s, moves[i]), depth - 1, -beta, -alpha, ply + 1);
+    if (sc > best) best = sc;
+    if (best > alpha) alpha = best;
+    if (alpha >= beta) break;
+  }
+  return best;
+}
+var DIFFICULTY = {
+  easy:   { depth: 1, slack: 80 },  /* picks among near-best moves */
+  medium: { depth: 2, slack: 0 },
+  hard:   { depth: 3, slack: 0 }
+};
+function findBestMove(s, difficulty, rand) {
+  rand = rand || Math.random;
+  var cfg = DIFFICULTY[difficulty] || DIFFICULTY.medium;
+  var moves = orderMoves(legalMoves(s));
+  if (!moves.length) return null;
+  var scored = moves.map(function (m) {
+    return { move: m,
+             score: -search(makeMove(s, m), cfg.depth - 1, -Infinity, Infinity, 1) };
+  });
+  var best = Math.max.apply(null, scored.map(function (x) { return x.score; }));
+  var pool = scored.filter(function (x) { return x.score >= best - cfg.slack; });
+  return pool[Math.floor(rand() * pool.length)].move;
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    initialState: initialState, parseFEN: parseFEN, legalMoves: legalMoves,
+    makeMove: makeMove, perft: perft, gameStatus: gameStatus, inCheck: inCheck,
+    moveToSAN: moveToSAN, evaluate: evaluate, findBestMove: findBestMove,
+    sqName: sqName, DIFFICULTY: DIFFICULTY, VALUES: VALUES, GLYPHS: GLYPHS
+  };
+}
+
+/* ---------- Browser UI ---------- */
+if (typeof document !== 'undefined') (function () {
+  var boardEl = document.getElementById('board');
+  var statusEl = document.getElementById('status');
+  var movesEl = document.getElementById('moves');
+  var state, history, notations, selected, legalCache;
+  var playerColor = 'w', orientation = 'w', difficulty = 'medium';
+  var gameOver = false, thinking = false, pendingPromo = null;
+  var lastMove = null, repetition = {};
+
+  function el(id) { return document.getElementById(id); }
+
+  function newGame() {
+    state = initialState();
+    history = []; notations = []; selected = -1; legalCache = [];
+    gameOver = false; thinking = false; pendingPromo = null; lastMove = null;
+    orientation = playerColor;
+    repetition = {}; repetition[positionKey(state)] = 1;
+    el('overlay-over').hidden = true;
+    el('overlay-promo').hidden = true;
+    render();
+    maybeComputerMove();
+  }
+
+  function isPlayerTurn() { return !gameOver && state.turn === playerColor; }
+
+  function render() {
+    boardEl.innerHTML = '';
+    var checkSq = inCheck(state, state.turn) ? findKing(state.board, state.turn) : -1;
+    var targets = {};
+    legalCache.forEach(function (m) { targets[m.to] = m; });
+    for (var r = 0; r < 8; r++) {
+      for (var f = 0; f < 8; f++) {
+        var row = orientation === 'w' ? r : 7 - r;
+        var file = orientation === 'w' ? f : 7 - f;
+        var sq = row * 8 + file;
+        var cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'sq ' + (((row + file) % 2 === 0) ? 'light' : 'dark');
+        cell.setAttribute('role', 'gridcell');
+        cell.setAttribute('aria-label', sqName(sq) +
+          (state.board[sq] ? ' ' + state.board[sq] : ''));
+        if (lastMove && (sq === lastMove.from || sq === lastMove.to)) cell.classList.add('last');
+        if (sq === selected) cell.classList.add('selected');
+        if (targets[sq]) cell.classList.add(targets[sq].captured ? 'capture' : 'legal');
+        if (sq === checkSq) cell.classList.add('check');
+        if (f === 0) {
+          var rk = document.createElement('span');
+          rk.className = 'coord rank'; rk.textContent = 8 - row; cell.appendChild(rk);
+        }
+        if (r === 7) {
+          var fl = document.createElement('span');
+          fl.className = 'coord file'; fl.textContent = FILES[file]; cell.appendChild(fl);
+        }
+        var p = state.board[sq];
+        if (p) {
+          var span = document.createElement('span');
+          span.className = 'piece ' + colorOf(p);
+          span.textContent = GLYPHS[p.toLowerCase()];
+          cell.appendChild(span);
+        }
+        (function (s) {
+          cell.addEventListener('click', function () { onSquare(s); });
+        })(sq);
+        boardEl.appendChild(cell);
+      }
+    }
+    renderCaptured();
+    renderMoves();
+    renderStatus();
+    el('btn-undo').disabled = thinking || history.length === 0;
+  }
+
+  function capturedBy(color) {
+    /* Pieces of the opponent missing from the board, strongest first. */
+    var start = { q: 1, r: 2, b: 2, n: 2, p: 8 }, now = { q: 0, r: 0, b: 0, n: 0, p: 0 };
+    var victim = opp(color);
+    state.board.forEach(function (p) {
+      if (p && colorOf(p) === victim && p.toLowerCase() !== 'k') {
+        var t = p.toLowerCase();
+        if (now[t] !== undefined) now[t]++;
+      }
+    });
+    var out = [];
+    ['q', 'r', 'b', 'n', 'p'].forEach(function (t) {
+      /* Promotions can push a count above the start; clamp at zero. */
+      for (var i = 0; i < Math.max(0, start[t] - now[t]); i++) out.push(t);
+    });
+    return out;
+  }
+  function materialDiff() {
+    var d = 0;
+    state.board.forEach(function (p) {
+      if (!p || p.toLowerCase() === 'k') return;
+      d += (colorOf(p) === 'w' ? 1 : -1) * VALUES[p.toLowerCase()];
+    });
+    return d / 100;
+  }
+  function renderCaptured() {
+    var topColor = opp(orientation), bottomColor = orientation;
+    function fill(id, diffId, color) {
+      var caps = capturedBy(color);
+      el(id).innerHTML = caps.map(function (t) {
+        return '<span class="cap-' + opp(color) + '">' + GLYPHS[t] + '</span>';
+      }).join('');
+      var d = materialDiff() * (color === 'w' ? 1 : -1);
+      el(diffId).innerHTML = d > 0 ? '<span class="diff">+' + d + '</span>' : '';
+    }
+    fill('cap-top', 'cap-top-diff', topColor);
+    fill('cap-bottom', 'cap-bottom-diff', bottomColor);
+  }
+  function renderMoves() {
+    if (!notations.length) {
+      movesEl.innerHTML = '<div class="empty">No moves yet — White to play.</div>';
+      return;
+    }
+    var html = '<table>';
+    for (var i = 0; i < notations.length; i += 2) {
+      html += '<tr><td class="no">' + (i / 2 + 1) + '.</td><td class="mv">' +
+        notations[i] + '</td><td class="mv">' + (notations[i + 1] || '') + '</td></tr>';
+    }
+    movesEl.innerHTML = html + '</table>';
+    movesEl.scrollTop = movesEl.scrollHeight;
+  }
+  function renderStatus() {
+    var st = gameStatus(state);
+    if (st === 'checkmate') {
+      var winner = opp(state.turn);
+      statusEl.textContent = 'Checkmate — ' +
+        (winner === playerColor ? 'you claim the crown!' : 'the darkness prevails.');
+    } else if (st === 'stalemate') statusEl.textContent = 'Stalemate — the kingdom holds its breath. Draw.';
+    else if (st === 'draw') statusEl.textContent = 'Draw.';
+    else if (thinking) statusEl.innerHTML = '<span class="thinking">The darkness is thinking…</span>';
+    else if (isPlayerTurn()) {
+      statusEl.textContent = (st === 'check' ? 'Check! ' : '') + 'Your move (' +
+        (playerColor === 'w' ? 'White' : 'Black') + ')';
+    } else {
+      statusEl.textContent = (st === 'check' ? 'Check! ' : '') + 'Computer to move';
+    }
+  }
+
+  function onSquare(sq) {
+    if (!isPlayerTurn() || thinking || pendingPromo) return;
+    var p = state.board[sq];
+    if (selected >= 0) {
+      var cand = legalCache.filter(function (m) { return m.to === sq; });
+      if (cand.length) {
+        if (cand[0].promotion) { showPromo(cand); return; }
+        playMove(cand[0]);
+        return;
+      }
+    }
+    if (p && colorOf(p) === playerColor) {
+      selected = sq;
+      legalCache = legalMoves(state).filter(function (m) { return m.from === sq; });
+    } else {
+      selected = -1; legalCache = [];
+    }
+    render();
+  }
+  function showPromo(cand) {
+    pendingPromo = cand;
+    var row = el('promo-row');
+    row.innerHTML = '';
+    ['q', 'r', 'b', 'n'].forEach(function (t) {
+      var m = cand.filter(function (c) {
+        return c.promotion && c.promotion.toLowerCase() === t;
+      })[0];
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'promo-btn';
+      btn.setAttribute('aria-label', 'Promote to ' + t.toUpperCase());
+      btn.innerHTML = '<span class="piece ' + playerColor + '">' + GLYPHS[t] + '</span>';
+      btn.addEventListener('click', function () {
+        pendingPromo = null;
+        el('overlay-promo').hidden = true;
+        playMove(m);
+      });
+      row.appendChild(btn);
+    });
+    el('overlay-promo').hidden = false;
+  }
+
+  function playMove(m) {
+    notations.push(moveToSAN(state, m));
+    history.push(state);
+    state = makeMove(state, m);
+    lastMove = m; selected = -1; legalCache = [];
+    var key = positionKey(state);
+    repetition[key] = (repetition[key] || 0) + 1;
+    var st = gameStatus(state);
+    if (st === 'checkmate' || st === 'stalemate' || st === 'draw' || repetition[key] >= 3) {
+      gameOver = true;
+      render();
+      showGameOver(st, repetition[key] >= 3);
+      return;
+    }
+    render();
+    maybeComputerMove();
+  }
+  function showGameOver(st, threefold) {
+    var title, text;
+    if (st === 'checkmate') {
+      var youWon = opp(state.turn) === playerColor;
+      title = youWon ? 'The Crown Is Yours' : 'The Crown Falls';
+      text = youWon
+        ? 'Checkmate. The darkness kneels before you.'
+        : 'Checkmate. The darkness prevails — this time.';
+    } else if (st === 'stalemate') {
+      title = 'Stalemate'; text = 'No legal move remains. The kingdom holds its breath.';
+    } else {
+      title = 'Draw';
+      text = threefold ? 'The same position three times — honours even.'
+                       : 'Neither army can force the crown. Honours even.';
+    }
+    el('over-title').textContent = title;
+    el('over-text').textContent = text;
+    /* Let the final position be seen before the overlay rises. */
+    setTimeout(function () { if (gameOver) el('overlay-over').hidden = false; }, 900);
+  }
+  function maybeComputerMove() {
+    if (gameOver || state.turn === playerColor) return;
+    thinking = true; render();
+    setTimeout(function () {
+      var m = findBestMove(state, difficulty);
+      thinking = false;
+      if (m) playMove(m); else render();
+    }, 350);
+  }
+
+  function undo() {
+    if (thinking || !history.length) return;
+    /* Take back until it is the player's turn again (normally the
+       computer's reply plus the player's own last move). */
+    do {
+      state = history.pop();
+      notations.pop();
+    } while (history.length && state.turn !== playerColor);
+    lastMove = null; selected = -1; legalCache = []; gameOver = false;
+    el('overlay-over').hidden = true;
+    repetition = {}; repetition[positionKey(state)] = 1;
+    render();
+  }
+
+  el('btn-new').addEventListener('click', newGame);
+  el('btn-again').addEventListener('click', newGame);
+  el('btn-undo').addEventListener('click', undo);
+  el('btn-flip').addEventListener('click', function () {
+    orientation = opp(orientation); render();
+  });
+  Array.prototype.forEach.call(el('seg-diff').children, function (btn) {
+    btn.addEventListener('click', function () {
+      difficulty = btn.getAttribute('data-diff');
+      Array.prototype.forEach.call(el('seg-diff').children, function (b) {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+  Array.prototype.forEach.call(el('seg-color').children, function (btn) {
+    btn.addEventListener('click', function () {
+      playerColor = btn.getAttribute('data-color');
+      Array.prototype.forEach.call(el('seg-color').children, function (b) {
+        b.classList.toggle('active', b === btn);
+      });
+      newGame();
+    });
+  });
+
+  /* Drifting embers, same as the former Snake page. */
+  (function particles() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var cv = el('particles'), ctx = cv.getContext('2d'), dots = [];
+    function resize() {
+      cv.width = window.innerWidth; cv.height = window.innerHeight;
+    }
+    resize(); window.addEventListener('resize', resize);
+    for (var i = 0; i < 55; i++) {
+      dots.push({ x: Math.random(), y: Math.random(),
+                  r: 0.6 + Math.random() * 1.9,
+                  s: 0.008 + Math.random() * 0.03,
+                  drift: (Math.random() - 0.5) * 0.012,
+                  hue: Math.random() < 0.65 ? '239,68,68' : '167,139,250',
+                  ph: Math.random() * Math.PI * 2 });
+    }
+    (function tick(t) {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      dots.forEach(function (d) {
+        d.y -= d.s / 60; d.x += d.drift / 60 + Math.sin(t / 1600 + d.ph) * 0.00012;
+        if (d.y < -0.02) { d.y = 1.02; d.x = Math.random(); }
+        if (d.x < -0.02) d.x = 1.02; if (d.x > 1.02) d.x = -0.02;
+        var a = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t / 900 + d.ph));
+        ctx.beginPath();
+        ctx.arc(d.x * cv.width, d.y * cv.height, d.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(' + d.hue + ',' + a.toFixed(3) + ')';
+        ctx.shadowColor = 'rgba(' + d.hue + ',0.9)'; ctx.shadowBlur = 8;
+        ctx.fill(); ctx.shadowBlur = 0;
+      });
+      requestAnimationFrame(tick);
+    })(0);
+  })();
+
+  newGame();
+})();
+</script>
+</body>
+</html>
