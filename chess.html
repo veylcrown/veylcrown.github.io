@@ -56,7 +56,7 @@
 
   header,.panel,.stage,.controls,footer{position:relative;z-index:1}
   header{width:var(--panelw);text-align:center;margin:4px 0 8px;text-shadow:0 2px 14px #000,0 0 30px #000000aa}
-  .brand{font-size:.9rem;letter-spacing:.42em;color:var(--muted);text-transform:uppercase}
+  .brand{font-size:.9rem;letter-spacing:.42em;padding-left:.42em;color:var(--muted);text-transform:uppercase}
   .sound-btn{position:absolute;right:0;top:-4px;appearance:none;border:0;background:transparent;
     color:var(--muted);cursor:pointer;padding:6px;line-height:0;border-radius:8px}
   .sound-btn svg{width:20px;height:20px;display:block}
@@ -194,9 +194,9 @@
 <canvas id="particles" aria-hidden="true"></canvas>
 
 <header>
-  <div class="brand">Veyl<b>crown</b> presents</div>
+  <div class="brand">Veyl<b>crown</b></div>
   <button class="sound-btn" id="btn-sound" type="button" aria-label="Toggle sound" aria-pressed="true"></button>
-  <h1><span class="chess-word">Chess</span></h1>
+  <h1><span class="chess-word">Chess Engine</span></h1>
   <div class="tagline">Face the darkness across the board. Claim the crown.</div>
 </header>
 
