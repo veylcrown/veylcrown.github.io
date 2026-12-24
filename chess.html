@@ -69,9 +69,15 @@
   .status{font-size:1rem;text-align:center;min-height:1.25em;line-height:1.25;
     letter-spacing:.04em}
   .status .thinking{color:var(--gold);font-style:italic}
-  .opening{text-align:center;color:var(--gold);font-style:italic;
-    font-size:.85rem;line-height:1.3}
+  .opening-line{display:flex;justify-content:center;align-items:baseline;
+    gap:.45em;max-width:100%}
+  .opening{color:var(--gold);font-style:italic;
+    font-size:.85rem;line-height:1.3;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;min-width:0}
   .opening:empty{display:none}
+  .engine-info{color:var(--muted,#9a8fb0);flex:none;white-space:nowrap;
+    font-size:.72rem;line-height:1.3;letter-spacing:.06em}
+  .engine-info:empty{display:none}
   .captured{display:flex;justify-content:space-between;gap:8px;min-height:0;
     font-size:.95rem;line-height:1.15}
   .captured .side{white-space:nowrap;overflow:hidden}
@@ -188,7 +194,7 @@
 <div class="panel">
   <div class="captured"><span class="side" id="cap-top"></span><span class="side" id="cap-top-diff"></span></div>
   <div class="status" id="status" aria-live="polite">Your move</div>
-  <div class="opening" id="opening"></div>
+  <div class="opening-line"><span class="opening" id="opening"></span><span class="engine-info" id="engine-info"></span></div>
   <div class="captured"><span class="side" id="cap-bottom"></span><span class="side" id="cap-bottom-diff"></span></div>
 </div>
 
@@ -1403,7 +1409,10 @@ function findBestMove(s, difficulty, rand, history, opts) {
   }
   if (history) {
     var fromBook = bookMove(s, difficulty, rand, history);
-    if (fromBook) return fromBook;
+    if (fromBook) {
+      lastSearchInfo = { depth: 0, nodes: 0, ms: 0, score: 0, book: true };
+      return fromBook;
+    }
   }
   var cfg = DIFFICULTY[difficulty] || DIFFICULTY.medium;
   var maxDepth = (opts && opts.maxDepth) || cfg.depth;
@@ -1432,7 +1441,12 @@ function findBestMove(s, difficulty, rand, history, opts) {
   var completedDepth = 0, bestScore = -Infinity, completedBestMove = null;
   try {
     for (var depth = 1; depth <= maxDepth; depth++) {
-      if (depth > 1 && timeMs && Date.now() - started > timeMs * 0.8) break;
+      /* Use (almost) the whole budget: start another iteration
+         unless time is nearly up. A partial iteration aborted at
+         the deadline keeps the last completed depth, so Hard
+         really thinks for its full ~5 s instead of stopping at
+         ~80% of the budget. */
+      if (depth > 1 && timeMs && Date.now() - started > timeMs * 0.95) break;
       orderMoves(moves, 0, null);
       /* Keep the previous iteration's ordering: best moves first. */
       var prevScore = {};
@@ -1501,7 +1515,7 @@ function findBestMove(s, difficulty, rand, history, opts) {
   }
   lastSearchInfo = {
     depth: completedDepth, nodes: SEARCH.nodes,
-    ms: Date.now() - started, score: bestScore
+    ms: Date.now() - started, score: bestScore, book: false
   };
   SEARCH = null;
   return chosen || scored[0].move;
@@ -1560,6 +1574,7 @@ if (typeof document !== 'undefined') (function () {
   var gameOver = false, thinking = false, pendingPromo = null;
   var lastMove = null, repetition = {};
   var currentOpening = null;
+  var lastEngineText = '';
 
   function el(id) { return document.getElementById(id); }
 
@@ -1568,6 +1583,7 @@ if (typeof document !== 'undefined') (function () {
     history = []; notations = []; selected = -1; legalCache = [];
     gameOver = false; thinking = false; pendingPromo = null; lastMove = null;
     currentOpening = null;
+    lastEngineText = '';
     orientation = playerColor;
     repetition = {}; repetition[positionKey(state)] = 1;
     el('overlay-over').hidden = true;
@@ -1623,6 +1639,8 @@ if (typeof document !== 'undefined') (function () {
       if (opening) currentOpening = opening;
     }
     el('opening').textContent = currentOpening || '';
+    el('engine-info').textContent = lastEngineText
+      ? (currentOpening ? '· ' + lastEngineText : lastEngineText) : '';
     el('btn-undo').disabled = thinking || history.length === 0;
   }
 
@@ -1778,6 +1796,10 @@ if (typeof document !== 'undefined') (function () {
     setTimeout(function () {
       var m = findBestMove(state, difficulty, Math.random, notations.slice());
       thinking = false;
+      var info = engineInfo();
+      lastEngineText = info.book
+        ? 'book'
+        : 'depth ' + info.depth + ' · ' + (info.ms / 1000).toFixed(1) + 's';
       if (m) playMove(m); else render();
     }, 350);
   }
@@ -1791,6 +1813,7 @@ if (typeof document !== 'undefined') (function () {
       notations.pop();
     } while (history.length && state.turn !== playerColor);
     lastMove = null; selected = -1; legalCache = []; gameOver = false;
+    lastEngineText = '';
     el('overlay-over').hidden = true;
     repetition = {}; repetition[positionKey(state)] = 1;
     render();
