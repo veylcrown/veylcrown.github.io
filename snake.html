@@ -78,15 +78,6 @@
     font-size:.8rem;letter-spacing:.2em;text-transform:uppercase}
   .icon-btn:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 
-  /* On-screen D-pad (touch) */
-  .dpad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,64px);
-    gap:6px;margin-top:16px;justify-content:center;user-select:none;-webkit-user-select:none}
-  .dpad button{appearance:none;border:1px solid #8b5cf666;border-radius:14px;cursor:pointer;
-    background:linear-gradient(180deg,#1c1c26,#101016);color:var(--text);font-size:1.35rem;
-    box-shadow:0 0 14px #00000088;touch-action:none}
-  .dpad button:active{background:linear-gradient(180deg,#4c1d95,#2e1065)}
-  .dpad .up{grid-area:1/2}.dpad .left{grid-area:2/1}.dpad .right{grid-area:2/3}.dpad .down{grid-area:3/2}
-  @media (hover:hover) and (pointer:fine){.dpad{display:none}}
 
   footer{margin-top:20px;text-align:center;color:var(--muted);font-size:.85rem;line-height:1.7}
   footer a{color:var(--gold);text-decoration:none}
@@ -117,7 +108,7 @@
     <h2>Enter the Darkness</h2>
     <p>Guide the serpent through the dying kingdom. Every ember you devour makes you longer — and the darkness faster. One point for every second you survive, ten for every ember.</p>
     <button class="btn" id="btn-start" type="button">Play</button>
-    <p class="keys">Arrow keys / WASD · swipe · on-screen pad</p>
+    <p class="keys">Tap the board to steer · Arrow keys / WASD</p>
   </div>
 
   <div class="overlay" id="overlay-pause" hidden>
@@ -141,16 +132,10 @@
   <button class="icon-btn" id="btn-sound" type="button" aria-label="Toggle sound effects">🔊 Sound: On</button>
 </div>
 
-<nav class="dpad" aria-label="Directional controls">
-  <button class="up" data-dir="up" type="button" aria-label="Up">▲</button>
-  <button class="left" data-dir="left" type="button" aria-label="Left">◀</button>
-  <button class="right" data-dir="right" type="button" aria-label="Right">▶</button>
-  <button class="down" data-dir="down" type="button" aria-label="Down">▼</button>
-</nav>
 
 <footer>
   <a href="./">← Back to Veylcrown</a><br>
-  <span class="keys">Space = pause · M = music · Enter = start / restart</span>
+  <span class="keys">Tap board = steer · Space = pause · M = music · Enter = start / restart</span>
 </footer>
 
 <script>
@@ -197,6 +182,16 @@ function queueDirection(state, name) {
   if (d.x === last.x && d.y === last.y) return;
   if (state.pendingDirs.length < 3) state.pendingDirs.push(d);
 }
+/* Tap steering: direction from the snake head toward the tap point
+   (tap given in board-cell coordinates). Dominant axis decides.
+   Returns a direction name, or null for a tap on the head itself.
+   Reversals are filtered out by queueDirection. */
+function tapDirection(head, tapX, tapY) {
+  var dx = tapX - (head.x + 0.5), dy = tapY - (head.y + 0.5);
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 0.5) return null;
+  if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'right' : 'left';
+  return dy > 0 ? 'down' : 'up';
+}
 /* Advance one cell. Returns 'move' | 'eat' | 'die'. */
 function step(state) {
   if (!state.alive) return 'die';
@@ -225,7 +220,8 @@ function formatTime(ms) {
 }
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { COLS:COLS, ROWS:ROWS, DIRS:DIRS, createState:createState,
-    placeFood:placeFood, queueDirection:queueDirection, step:step, formatTime:formatTime,
+    placeFood:placeFood, queueDirection:queueDirection, tapDirection:tapDirection,
+    step:step, formatTime:formatTime,
     FOOD_POINTS:FOOD_POINTS, START_SPEED:START_SPEED, MAX_SPEED:MAX_SPEED };
 }
 
@@ -474,33 +470,22 @@ if (typeof document !== 'undefined') (function(){
     }
   });
 
-  /* Swipe on the board */
-  var touchStart = null;
-  canvas.addEventListener('touchstart', function(e){
-    e.preventDefault();
-    var t = e.changedTouches[0];
-    touchStart = { x:t.clientX, y:t.clientY };
-  }, { passive:false });
-  canvas.addEventListener('touchmove', function(e){
-    e.preventDefault();
-    if (!touchStart || mode !== 'playing') return;
-    var t = e.changedTouches[0];
-    var dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
-    queueDirection(state, Math.abs(dx) > Math.abs(dy) ? (dx>0?'right':'left') : (dy>0?'down':'up'));
-    touchStart = { x:t.clientX, y:t.clientY };   /* allow chained swipes */
-  }, { passive:false });
-  canvas.addEventListener('touchend', function(e){ e.preventDefault(); touchStart = null; }, { passive:false });
-
-  /* On-screen D-pad */
-  document.querySelectorAll('.dpad button').forEach(function(btn){
-    var press = function(e){
-      e.preventDefault(); ensureAudio();
-      if (mode === 'playing') queueDirection(state, btn.getAttribute('data-dir'));
-    };
-    btn.addEventListener('touchstart', press, { passive:false });
-    btn.addEventListener('mousedown', press);
+  /* Tap steering: tap the board and the serpent turns toward the tap.
+     Fires on pointerdown for instant response (touch and mouse).
+     Swipe is intentionally dropped: an immediate tap would conflict
+     with waiting to see whether a touch becomes a swipe. */
+  canvas.addEventListener('pointerdown', function(e){
+    e.preventDefault(); ensureAudio();
+    if (mode !== 'playing') return;
+    var rect = canvas.getBoundingClientRect();
+    var tapX = (e.clientX - rect.left) / rect.width * COLS;
+    var tapY = (e.clientY - rect.top) / rect.height * ROWS;
+    var name = tapDirection(state.snake[0], tapX, tapY);
+    if (name) queueDirection(state, name);
   });
+  /* Block page scrolling / pull-to-refresh while playing on touch. */
+  canvas.addEventListener('touchstart', function(e){ e.preventDefault(); }, { passive:false });
+  canvas.addEventListener('touchmove', function(e){ e.preventDefault(); }, { passive:false });
 
   document.getElementById('btn-start').addEventListener('click', startGame);
   document.getElementById('btn-again').addEventListener('click', startGame);
