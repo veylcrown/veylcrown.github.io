@@ -108,7 +108,7 @@
     <h2>Enter the Darkness</h2>
     <p>Guide the serpent through the dying kingdom. Every ember you devour makes you longer — and the darkness faster. One point for every second you survive, ten for every ember.</p>
     <button class="btn" id="btn-start" type="button">Play</button>
-    <p class="keys">Tap the board to steer · Arrow keys / WASD</p>
+    <p class="keys">Tap the board to steer · Tap behind the serpent to reverse · Arrow keys / WASD</p>
   </div>
 
   <div class="overlay" id="overlay-pause" hidden>
@@ -178,14 +178,18 @@ function placeFood(state, rand) {
 function queueDirection(state, name) {
   var d = DIRS[name]; if (!d) return;
   var last = state.pendingDirs.length ? state.pendingDirs[state.pendingDirs.length-1] : state.dir;
-  if (d.x === -last.x && d.y === -last.y) return;   /* no 180° reversal */
+  /* A 180° reversal is allowed: steering straight back (tap behind the
+     head, or the opposite arrow/WASD key) reverses the serpent in step().
+     Only exact repeats are dropped, which also makes key auto-repeat and
+     repeated taps in the same direction harmless. */
   if (d.x === last.x && d.y === last.y) return;
   if (state.pendingDirs.length < 3) state.pendingDirs.push(d);
 }
 /* Tap steering: direction from the snake head toward the tap point
    (tap given in board-cell coordinates). Dominant axis decides.
    Returns a direction name, or null for a tap on the head itself.
-   Reversals are filtered out by queueDirection. */
+   A tap behind the head returns the opposite direction, which
+   queueDirection accepts as a reversal. */
 function tapDirection(head, tapX, tapY) {
   var dx = tapX - (head.x + 0.5), dy = tapY - (head.y + 0.5);
   if (Math.max(Math.abs(dx), Math.abs(dy)) < 0.5) return null;
@@ -195,7 +199,15 @@ function tapDirection(head, tapX, tapY) {
 /* Advance one cell. Returns 'move' | 'eat' | 'die'. */
 function step(state) {
   if (!state.alive) return 'die';
-  if (state.pendingDirs.length) state.dir = state.pendingDirs.shift();
+  if (state.pendingDirs.length) {
+    var next = state.pendingDirs.shift();
+    if (next.x === -state.dir.x && next.y === -state.dir.y && state.snake.length > 1) {
+      /* Instant reversal: the tail becomes the new head, so the serpent
+         turns straight back without colliding with its own neck. */
+      state.snake.reverse();
+    }
+    state.dir = next;
+  }
   var head = { x: state.snake[0].x + state.dir.x, y: state.snake[0].y + state.dir.y };
   if (head.x < 0 || head.y < 0 || head.x >= COLS || head.y >= ROWS) { state.alive = false; return 'die'; }
   var eating = state.food && head.x === state.food.x && head.y === state.food.y;
