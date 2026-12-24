@@ -248,15 +248,17 @@
 <footer>
   <a href="./">← Back to Veylcrown</a><br>
   <span class="keys">Tap a piece, then tap its destination · Full rules: castling, en passant, promotion</span>
-  <br><span class="credit">Pieces: Merida by Armando Hernandez Marroquin (GPLv2+), via lichess · Openings: lichess chess-openings (CC0)</span>
+  <br><span class="credit">Pieces: Merida by Armando Hernandez Marroquin (GPLv2+), via lichess · Openings: lichess chess-openings (CC0) · Engine: <a href="https://github.com/nmrugg/stockfish.js">Stockfish 19</a> (<a href="engine/Copying.txt">GPL-3.0</a>)</span>
 </footer>
 
 <script>
 'use strict';
 /* ============================================================
    VEYLCROWN CHESS — gothic metal chess vs the computer
-   Pure HTML/CSS/JS. No external dependencies, no binary assets.
-   The engine below is DOM-free and unit-testable in Node
+   The computer opponent is Stockfish 19 (lite, single-threaded
+   WebAssembly, GPL-3.0) in a Web Worker under engine/, with the
+   built-in JS engine below as fallback if it cannot load.
+   The logic below is DOM-free and unit-testable in Node
    (see the export guard at the end of the logic section).
    Board: 64 squares, index = row*8 + file, row 0 = rank 8.
    Pieces: 'PNBRQK' = White, 'pnbrqk' = Black, null = empty.
@@ -1527,6 +1529,128 @@ function findBestMove(s, difficulty, rand, history, opts) {
 }
 function engineInfo() { return lastSearchInfo; }
 
+/* ---------- Stockfish (UCI) client ----------
+   Stockfish 19 lite single-threaded runs in a Web Worker
+   (engine/stockfish-19-lite-single.js + matching .wasm, GPL-3.0).
+   Single-threaded needs no COOP/COEP headers, so it works on
+   GitHub Pages and iOS Safari. The client is transport-agnostic
+   (workerFactory returns a Worker-like object) so the UCI
+   conversation is unit-testable in Node with a mock worker.
+   Any failure rejects, and the UI falls back to findBestMove. */
+var STOCKFISH_LEVELS = {
+  easy:   { skill: 1,  movetime: 100,  depth: 8 },
+  medium: { skill: 10, movetime: 500,  depth: 0 },
+  hard:   { skill: 20, movetime: 5000, depth: 0 }
+};
+function stateToFEN(s) {
+  var rows = [];
+  for (var r = 0; r < 8; r++) {
+    var row = '', empty = 0;
+    for (var f = 0; f < 8; f++) {
+      var piece = s.board[r * 8 + f];
+      if (!piece) { empty++; continue; }
+      if (empty) { row += empty; empty = 0; }
+      row += piece;
+    }
+    if (empty) row += empty;
+    rows.push(row);
+  }
+  var cast = (s.castling.K ? 'K' : '') + (s.castling.Q ? 'Q' : '') +
+             (s.castling.k ? 'k' : '') + (s.castling.q ? 'q' : '');
+  return rows.join('/') + ' ' + s.turn + ' ' + (cast || '-') + ' ' +
+    (s.ep >= 0 ? sqName(s.ep) : '-') + ' ' + s.halfmove + ' ' + s.fullmove;
+}
+function uciToMove(s, uci) {
+  if (!uci || uci.length < 4) return null;
+  var from = FILES.indexOf(uci[0]) + (8 - +uci[1]) * 8;
+  var to = FILES.indexOf(uci[2]) + (8 - +uci[3]) * 8;
+  var promo = uci.length > 4 ? uci[4].toLowerCase() : null;
+  var moves = legalMoves(s);
+  for (var i = 0; i < moves.length; i++) {
+    var m = moves[i];
+    if (m.from !== from || m.to !== to) continue;
+    var mp = m.promotion ? m.promotion.toLowerCase() : null;
+    if (mp === promo) return m;
+  }
+  return null;
+}
+function createStockfishClient(workerFactory, opts) {
+  opts = opts || {};
+  var loadTimeoutMs = opts.loadTimeoutMs || 20000;
+  var worker = null, ready = null, queue = Promise.resolve();
+  var pending = null; /* {kind:'uci'|'ready'|'search', ...} */
+  function fail(err) {
+    if (pending) { var p = pending; pending = null; p.reject(err); }
+    if (worker) { try { worker.terminate(); } catch (e) {} }
+    worker = null; ready = null;
+  }
+  function onMessage(ev) {
+    var line = String(ev && ev.data !== undefined ? ev.data : ev).trim();
+    if (!pending) return;
+    if (pending.kind === 'uci' && line === 'uciok') {
+      var p = pending; pending = null; p.resolve();
+    } else if (pending.kind === 'ready' && line === 'readyok') {
+      var p2 = pending; pending = null; p2.resolve();
+    } else if (pending.kind === 'search') {
+      var dm = line.match(/^info .*?\bdepth (\d+)/);
+      if (dm) pending.depth = +dm[1];
+      var bm = line.match(/^bestmove (\S+)/);
+      if (bm) {
+        var p3 = pending; pending = null;
+        clearTimeout(p3.timer);
+        p3.resolve({ uci: bm[1], depth: p3.depth || 0,
+                     ms: Date.now() - p3.started });
+      }
+    }
+  }
+  function waitFor(kind, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () {
+        fail(new Error('Stockfish timeout (' + kind + ')'));
+        reject(new Error('Stockfish timeout (' + kind + ')'));
+      }, timeoutMs);
+      pending = { kind: kind, depth: 0, started: Date.now(), timer: timer,
+        resolve: function (v) { clearTimeout(timer); resolve(v); },
+        reject: function (e) { clearTimeout(timer); reject(e); } };
+    });
+  }
+  function ensureReady() {
+    if (ready) return ready;
+    ready = (async function () {
+      worker = workerFactory();
+      worker.onmessage = onMessage;
+      worker.onerror = function (e) {
+        fail(new Error('Stockfish worker error'));
+      };
+      worker.postMessage('uci');
+      await waitFor('uci', loadTimeoutMs);
+      worker.postMessage('isready');
+      await waitFor('ready', loadTimeoutMs);
+    })();
+    ready.catch(function () { ready = null; });
+    return ready;
+  }
+  function requestMove(fen, difficulty) {
+    var cfg = STOCKFISH_LEVELS[difficulty] || STOCKFISH_LEVELS.medium;
+    var run = queue.then(async function () {
+      await ensureReady();
+      worker.postMessage('setoption name Skill Level value ' + cfg.skill);
+      worker.postMessage('position fen ' + fen);
+      var started = Date.now();
+      var resultPromise = waitFor('search', cfg.movetime + 15000);
+      pending.started = started;
+      worker.postMessage('go movetime ' + cfg.movetime +
+        (cfg.depth ? ' depth ' + cfg.depth : ''));
+      return resultPromise;
+    });
+    queue = run.catch(function () {});
+    return run;
+  }
+  return { requestMove: requestMove,
+           terminate: function () { fail(new Error('terminated')); } };
+}
+
+
 /* Which sound a played move makes, from the move and the game
    status after it ('playing'|'check'|'checkmate'|'stalemate'|'draw').
    Pure and unit-testable; the UI synthesises the actual audio. */
@@ -1548,7 +1672,10 @@ if (typeof module !== 'undefined' && module.exports) {
     computeHash: computeHash,
     sqName: sqName, DIFFICULTY: DIFFICULTY, VALUES: VALUES, GLYPHS: GLYPHS,
     OPENING_LINES: OPENING_LINES, bookCandidates: bookCandidates,
-    bookMove: bookMove, openingName: openingName, moveSoundKind: moveSoundKind
+    bookMove: bookMove, openingName: openingName, moveSoundKind: moveSoundKind,
+    stateToFEN: stateToFEN, uciToMove: uciToMove,
+    STOCKFISH_LEVELS: STOCKFISH_LEVELS,
+    createStockfishClient: createStockfishClient
   };
 }
 
@@ -1592,6 +1719,8 @@ if (typeof document !== 'undefined') (function () {
   var lastMove = null, repetition = {};
   var currentOpening = null;
   var lastEngineText = '';
+  var gameGeneration = 0;
+  var stockfish = null, stockfishFailed = false;
 
   function el(id) { return document.getElementById(id); }
 
@@ -1688,6 +1817,7 @@ if (typeof document !== 'undefined') (function () {
   }
 
   function newGame() {
+    gameGeneration++;
     state = initialState();
     history = []; notations = []; selected = -1; legalCache = [];
     gameOver = false; thinking = false; pendingPromo = null; lastMove = null;
@@ -1907,17 +2037,58 @@ if (typeof document !== 'undefined') (function () {
     /* Let the final position be seen before the overlay rises. */
     setTimeout(function () { if (gameOver) el('overlay-over').hidden = false; }, 900);
   }
+  function fallbackMove() {
+    /* Built-in JS engine, used only if Stockfish cannot load or
+       fails; the indicator says so discreetly. */
+    var m = findBestMove(state, difficulty, Math.random, null);
+    var info = engineInfo();
+    lastEngineText = 'depth ' + info.depth + ' · ' +
+      (info.ms / 1000).toFixed(1) + 's · fallback';
+    return m;
+  }
   function maybeComputerMove() {
     if (gameOver || state.turn === playerColor) return;
     thinking = true; render();
+    var generation = gameGeneration;
+    var diff = difficulty;
     setTimeout(function () {
-      var m = findBestMove(state, difficulty, Math.random, notations.slice());
-      thinking = false;
-      var info = engineInfo();
-      lastEngineText = info.book
-        ? 'book'
-        : 'depth ' + info.depth + ' · ' + (info.ms / 1000).toFixed(1) + 's';
-      if (m) playMove(m); else render();
+      if (generation !== gameGeneration) return;
+      /* Opening book first, exactly as before (variation and
+         opening names); Stockfish takes over out of book. */
+      var fromBook = bookMove(state, diff, Math.random, notations.slice());
+      if (fromBook) {
+        thinking = false;
+        lastEngineText = 'book';
+        playMove(fromBook);
+        return;
+      }
+      if (stockfishFailed || typeof Worker === 'undefined') {
+        var fm = fallbackMove();
+        thinking = false;
+        if (fm) playMove(fm); else render();
+        return;
+      }
+      if (!stockfish) {
+        stockfish = createStockfishClient(function () {
+          return new Worker('engine/stockfish-19-lite-single.js');
+        });
+      }
+      stockfish.requestMove(stateToFEN(state), diff).then(function (res) {
+        if (generation !== gameGeneration) return;
+        var m = uciToMove(state, res.uci);
+        if (!m) throw new Error('Illegal Stockfish move ' + res.uci);
+        thinking = false;
+        lastEngineText = 'depth ' + res.depth + ' · ' +
+          (res.ms / 1000).toFixed(1) + 's';
+        playMove(m);
+      }).catch(function () {
+        if (generation !== gameGeneration) return;
+        stockfishFailed = true;
+        stockfish = null;
+        var m2 = fallbackMove();
+        thinking = false;
+        if (m2) playMove(m2); else render();
+      });
     }, 350);
   }
 
