@@ -55,8 +55,13 @@
   }
 
   header,.panel,.stage,.controls,footer{position:relative;z-index:1}
-  header{text-align:center;margin:4px 0 8px;text-shadow:0 2px 14px #000,0 0 30px #000000aa}
-  .brand{font-size:.72rem;letter-spacing:.42em;color:var(--muted);text-transform:uppercase}
+  header{width:var(--panelw);text-align:center;margin:4px 0 8px;text-shadow:0 2px 14px #000,0 0 30px #000000aa}
+  .brand{font-size:.9rem;letter-spacing:.42em;color:var(--muted);text-transform:uppercase}
+  .sound-btn{position:absolute;right:0;top:-4px;appearance:none;border:0;background:transparent;
+    color:var(--muted);cursor:pointer;padding:6px;line-height:0;border-radius:8px}
+  .sound-btn svg{width:20px;height:20px;display:block}
+  .sound-btn.off{color:#5d566b}
+  .sound-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   .brand b{color:var(--crimson-bright);font-weight:normal}
   h1{margin:2px 0 0;font-size:clamp(1.9rem,7vw,3rem);letter-spacing:.14em;font-weight:normal;
      text-transform:uppercase;text-shadow:0 0 22px #7c3aed88,0 0 46px #b91c1c55}
@@ -190,6 +195,7 @@
 
 <header>
   <div class="brand">Veyl<b>crown</b> presents</div>
+  <button class="sound-btn" id="btn-sound" type="button" aria-label="Toggle sound" aria-pressed="true"></button>
   <h1><span class="chess-word">Chess</span></h1>
   <div class="tagline">Face the darkness across the board. Claim the crown.</div>
 </header>
@@ -1521,6 +1527,18 @@ function findBestMove(s, difficulty, rand, history, opts) {
 }
 function engineInfo() { return lastSearchInfo; }
 
+/* Which sound a played move makes, from the move and the game
+   status after it ('playing'|'check'|'checkmate'|'stalemate'|'draw').
+   Pure and unit-testable; the UI synthesises the actual audio. */
+function moveSoundKind(m, statusAfter) {
+  if (statusAfter === 'checkmate' || statusAfter === 'stalemate' ||
+      statusAfter === 'draw') return 'end';
+  if (m.castle) return 'castle';
+  if (m.captured) return 'capture';
+  if (m.promotion) return 'promotion';
+  return 'move';
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     initialState: initialState, parseFEN: parseFEN, legalMoves: legalMoves,
@@ -1530,7 +1548,7 @@ if (typeof module !== 'undefined' && module.exports) {
     computeHash: computeHash,
     sqName: sqName, DIFFICULTY: DIFFICULTY, VALUES: VALUES, GLYPHS: GLYPHS,
     OPENING_LINES: OPENING_LINES, bookCandidates: bookCandidates,
-    bookMove: bookMove, openingName: openingName
+    bookMove: bookMove, openingName: openingName, moveSoundKind: moveSoundKind
   };
 }
 
@@ -1576,6 +1594,98 @@ if (typeof document !== 'undefined') (function () {
   var lastEngineText = '';
 
   function el(id) { return document.getElementById(id); }
+
+  /* ---------- Move sounds (synthesised, no audio files) ----------
+     Short wooden knocks like a piece set down on a board, generated
+     with WebAudio so there are no samples and no licence questions
+     (lichess's standard sounds are non-free and must not be copied).
+     The AudioContext is created/resumed only inside a user gesture,
+     as iOS Safari requires; nothing plays on page load. */
+  var soundOn = true;
+  try { soundOn = localStorage.getItem('veylcrown-chess-sound') !== 'off'; } catch (e) {}
+  var audioCtx = null, noiseBuf = null;
+  var ICON_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>';
+  var ICON_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/></svg>';
+  function renderSoundBtn() {
+    var b = el('btn-sound');
+    b.innerHTML = soundOn ? ICON_ON : ICON_OFF;
+    b.classList.toggle('off', !soundOn);
+    b.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+  }
+  function unlockAudio() {
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+        noiseBuf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.1,
+                                          audioCtx.sampleRate);
+        var d = noiseBuf.getChannelData(0);
+        for (var i = 0; i < d.length; i++)
+          d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) { /* no audio available; game continues silently */ }
+  }
+  /* One wooden knock at time t: a low thump with falling pitch plus
+     a short filtered noise click, like wood on wood. */
+  function knock(t, freq, gain) {
+    var osc = audioCtx.createOscillator(), og = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(50, freq * 0.45), t + 0.07);
+    og.gain.setValueAtTime(gain, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    osc.connect(og); og.connect(audioCtx.destination);
+    osc.start(t); osc.stop(t + 0.1);
+    var src = audioCtx.createBufferSource(); src.buffer = noiseBuf;
+    var bp = audioCtx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = freq * 6; bp.Q.value = 1.2;
+    var ng = audioCtx.createGain();
+    ng.gain.setValueAtTime(gain * 0.7, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+    src.connect(bp); bp.connect(ng); ng.connect(audioCtx.destination);
+    src.start(t); src.stop(t + 0.06);
+  }
+  function tone(t, freq, gain, dur) {
+    var osc = audioCtx.createOscillator(), og = audioCtx.createGain();
+    osc.type = 'sine'; osc.frequency.value = freq;
+    og.gain.setValueAtTime(0.0001, t);
+    og.gain.exponentialRampToValueAtTime(gain, t + 0.015);
+    og.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(og); og.connect(audioCtx.destination);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  }
+  /* kind: move|capture|castle|promotion|end. Opponent moves knock
+     lower and duller, like lichess's move-opponent sound. */
+  function playMoveSound(kind, opts) {
+    if (!soundOn || !audioCtx || audioCtx.state !== 'running') return;
+    opts = opts || {};
+    var t = audioCtx.currentTime + 0.01;
+    var base = opts.opponent ? 165 : 215;
+    var vol = opts.opponent ? 0.32 : 0.42;
+    try {
+      if (kind === 'capture') {
+        knock(t, base * 0.8, vol * 1.25);
+        knock(t + 0.065, base * 0.62, vol);
+      } else if (kind === 'castle') {
+        knock(t, base, vol);
+        knock(t + 0.12, base * 0.9, vol * 0.9);
+      } else if (kind === 'promotion') {
+        knock(t, base, vol);
+        tone(t + 0.07, 880, 0.07, 0.16);
+        tone(t + 0.15, 1318, 0.06, 0.2);
+      } else if (kind === 'end') {
+        knock(t, base * 0.75, vol * 1.2);
+        if (opts.won) { tone(t + 0.12, 659, 0.08, 0.22); tone(t + 0.26, 988, 0.08, 0.34); }
+        else { tone(t + 0.12, 523, 0.07, 0.22); tone(t + 0.26, 392, 0.07, 0.34); }
+      } else {
+        knock(t, base, vol);
+      }
+      if (opts.check && kind !== 'end') tone(t + 0.1, 1175, 0.055, 0.14);
+    } catch (e) { /* never let audio break a move */ }
+  }
 
   function newGame() {
     state = initialState();
@@ -1753,6 +1863,7 @@ if (typeof document !== 'undefined') (function () {
   }
 
   function playMove(m) {
+    var mover = colorOf(m.piece);
     notations.push(moveToSAN(state, m));
     history.push(state);
     state = makeMove(state, m);
@@ -1760,7 +1871,14 @@ if (typeof document !== 'undefined') (function () {
     var key = positionKey(state);
     repetition[key] = (repetition[key] || 0) + 1;
     var st = gameStatus(state);
-    if (st === 'checkmate' || st === 'stalemate' || st === 'draw' || repetition[key] >= 3) {
+    var over = st === 'checkmate' || st === 'stalemate' || st === 'draw' ||
+               repetition[key] >= 3;
+    playMoveSound(moveSoundKind(m, over && st === 'playing' ? 'draw' : st), {
+      opponent: mover !== playerColor,
+      check: st === 'check',
+      won: st === 'checkmate' && mover === playerColor
+    });
+    if (over) {
       gameOver = true;
       render();
       showGameOver(st, repetition[key] >= 3);
@@ -1818,6 +1936,14 @@ if (typeof document !== 'undefined') (function () {
     render();
   }
 
+  renderSoundBtn();
+  el('btn-sound').addEventListener('click', function () {
+    soundOn = !soundOn;
+    try { localStorage.setItem('veylcrown-chess-sound', soundOn ? 'on' : 'off'); } catch (e) {}
+    renderSoundBtn();
+    if (soundOn) { unlockAudio(); playMoveSound('move', {}); }
+  });
+  document.addEventListener('pointerdown', unlockAudio, { passive: true });
   el('btn-new').addEventListener('click', newGame);
   el('btn-again').addEventListener('click', newGame);
   el('btn-undo').addEventListener('click', undo);
