@@ -19,18 +19,24 @@
     font-family:Georgia,'Times New Roman',serif;overscroll-behavior:none}
   body{min-height:100dvh;display:flex;flex-direction:column;align-items:center;
     padding:14px 12px calc(18px + env(safe-area-inset-bottom));position:relative;overflow-x:hidden}
-  /* Animated gothic backdrop: layered radial glows + drifting particles canvas */
+  /* Animated gothic backdrop: the site's hero loop (dark red eclipse,
+     floating crown, gothic castle) behind a dark shade, radial glows
+     and drifting ember particles. If the video cannot load (e.g. the
+     file opened locally without the images/ folder) the gradient
+     layers alone still give the same dark gothic look. */
+  .bg-video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;
+    object-position:center 38%;z-index:-3;pointer-events:none}
   .backdrop{position:fixed;inset:0;z-index:-2;background:
-    radial-gradient(1100px 600px at 50% -10%,#3b0764aa,transparent 60%),
-    radial-gradient(900px 520px at 85% 110%,#7f1d1d66,transparent 60%),
-    radial-gradient(700px 500px at 8% 90%,#1e1b4b88,transparent 60%),
-    linear-gradient(180deg,#0a0a10,#050506 70%);
+    radial-gradient(1100px 600px at 50% -10%,#3b076466,transparent 60%),
+    radial-gradient(900px 520px at 85% 110%,#7f1d1d4d,transparent 60%),
+    radial-gradient(700px 500px at 8% 90%,#1e1b4b59,transparent 60%),
+    linear-gradient(180deg,rgba(5,5,8,.62),rgba(5,5,8,.78) 55%,rgba(5,5,8,.9));
     animation:breath 9s ease-in-out infinite alternate}
   @keyframes breath{from{filter:brightness(.92)}to{filter:brightness(1.12)}}
-  #particles{position:fixed;inset:0;z-index:-1;pointer-events:none}
-  @media (prefers-reduced-motion:reduce){.backdrop{animation:none}}
+  #particles{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.75}
+  @media (prefers-reduced-motion:reduce){.backdrop{animation:none}.bg-video{display:none}}
 
-  header{text-align:center;margin:4px 0 10px}
+  header{text-align:center;margin:4px 0 10px;text-shadow:0 2px 14px #000,0 0 30px #000000aa}
   .brand{font-size:.72rem;letter-spacing:.42em;color:var(--muted);text-transform:uppercase}
   .brand b{color:var(--crimson-bright);font-weight:normal}
   h1{margin:2px 0 0;font-size:clamp(1.9rem,7vw,3rem);letter-spacing:.14em;font-weight:normal;
@@ -47,7 +53,7 @@
   .stat.high .value{color:var(--gold)}
 
   .stage{position:relative;width:min(92vw,520px);aspect-ratio:1}
-  canvas#game{width:100%;height:100%;display:block;border-radius:14px;background:#0b0b11;
+  canvas#game{width:100%;height:100%;display:block;border-radius:14px;background:rgba(9,9,16,.86);
     border:1px solid #8b5cf655;box-shadow:0 0 0 4px #00000066,0 0 34px #5b21b655,0 0 70px #b91c1c33;
     touch-action:none}
   .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
@@ -79,13 +85,18 @@
   .icon-btn:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 
 
-  footer{margin-top:20px;text-align:center;color:var(--muted);font-size:.85rem;line-height:1.7}
+  footer{margin-top:20px;text-align:center;color:var(--muted);font-size:.85rem;line-height:1.7;
+    text-shadow:0 2px 12px #000,0 0 24px #000000aa}
   footer a{color:var(--gold);text-decoration:none}
   footer a:hover{text-decoration:underline}
   .keys{font-size:.78rem;color:#7d7689}
 </style>
 </head>
 <body>
+<video class="bg-video" autoplay muted loop playsinline preload="metadata"
+       poster="images/metal.webp" aria-hidden="true" tabindex="-1">
+  <source src="images/hero-loop.mp4" type="video/mp4">
+</video>
 <div class="backdrop" aria-hidden="true"></div>
 <canvas id="particles" aria-hidden="true"></canvas>
 
@@ -368,7 +379,8 @@ if (typeof document !== 'undefined') (function(){
     ctx.clearRect(0,0,W,W);
     /* board */
     var grad = ctx.createRadialGradient(W/2,W/2,W*0.1,W/2,W/2,W*0.75);
-    grad.addColorStop(0,'#16121f'); grad.addColorStop(1,'#090910');
+    /* semi-transparent board so the animated backdrop glows through faintly */
+    grad.addColorStop(0,'rgba(22,18,31,.84)'); grad.addColorStop(1,'rgba(9,9,16,.9)');
     ctx.fillStyle = grad; ctx.fillRect(0,0,W,W);
     ctx.strokeStyle = '#ffffff08'; ctx.lineWidth = 1;
     for (var i=1;i<COLS;i++){
@@ -422,6 +434,23 @@ if (typeof document !== 'undefined') (function(){
       ctx.fill();
     });
   }
+
+  /* ----- Background video: same pattern as the homepage hero.
+     Reduced motion or data saver removes it (poster/gradient remain);
+     a load error (e.g. local file without images/) removes it too so
+     the dark gradient backdrop carries the look on its own. ----- */
+  (function(){
+    var v = document.querySelector('.bg-video');
+    if (!v) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        (navigator.connection && navigator.connection.saveData)) {
+      v.remove();
+      return;
+    }
+    v.addEventListener('error', function(){ v.remove(); }, true);
+    var p = v.play();
+    if (p && p.catch) p.catch(function(){ /* poster/gradient stay */ });
+  })();
 
   /* ----- Particles (embers / ash) ----- */
   var pCanvas = document.getElementById('particles'), pCtx = pCanvas.getContext('2d');
