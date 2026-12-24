@@ -136,13 +136,12 @@
     box-shadow:0 0 16px #5b21b655}
   .promo-btn:active{transform:scale(.96)}
 
-  .controls{width:var(--panelw);display:flex;flex-direction:column;gap:10px;margin-top:12px}
-  .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
-  .row .lbl{font-size:.68rem;letter-spacing:.28em;text-transform:uppercase;color:var(--muted);
-    width:100%;text-align:center}
-  .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+  .controls{width:var(--panelw);display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .row{display:flex;gap:10px;flex-wrap:nowrap;justify-content:center;align-items:center}
+  .seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--panel)}
   .seg button{appearance:none;border:0;cursor:pointer;background:transparent;color:var(--muted);
-    padding:10px 18px;font-family:inherit;font-size:.85rem;letter-spacing:.14em;text-transform:uppercase}
+    padding:11px 11px;font-family:inherit;font-size:.74rem;letter-spacing:.09em;text-transform:uppercase;
+    line-height:1.2;white-space:nowrap}
   .seg button.active{background:linear-gradient(180deg,#7f1d1d,#450a0a);color:#fff;
     box-shadow:inset 0 0 12px #ef444455}
   .btn{appearance:none;border:1px solid #ef444488;cursor:pointer;color:#fff;
@@ -153,6 +152,10 @@
   .btn:disabled{opacity:.45;cursor:default}
   .btn.ghost{background:#14141ccc;border-color:var(--line);box-shadow:none;color:var(--text);
     padding:11px 20px;font-size:.82rem}
+  /* Compact control buttons: two rows total under the board */
+  .controls .btn{padding:11px 18px;font-size:.8rem;letter-spacing:.16em;line-height:1.2;
+    white-space:nowrap;border-radius:9px}
+  .controls .btn.ghost{padding:11px 16px;font-size:.76rem}
   .btn:focus-visible,.seg button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 
   .history{width:var(--panelw);margin-top:12px}
@@ -214,15 +217,11 @@
 
 <div class="controls">
   <div class="row">
-    <span class="lbl">Difficulty</span>
     <div class="seg" id="seg-diff" role="group" aria-label="Difficulty">
       <button type="button" data-diff="easy">Easy</button>
       <button type="button" data-diff="medium" class="active">Medium</button>
       <button type="button" data-diff="hard">Hard</button>
     </div>
-  </div>
-  <div class="row">
-    <span class="lbl">Play as</span>
     <div class="seg" id="seg-color" role="group" aria-label="Play as">
       <button type="button" data-color="w" class="active">White</button>
       <button type="button" data-color="b">Black</button>
