@@ -65,7 +65,7 @@
   .stat.high .value{color:var(--gold)}
 
   .stage{position:relative;width:min(92vw,520px);aspect-ratio:1}
-  canvas#game{width:100%;height:100%;display:block;border-radius:14px;background:rgba(9,9,16,.86);
+  canvas#game{width:100%;height:100%;display:block;border-radius:14px;background:rgba(9,9,16,.42);
     border:1px solid #8b5cf655;box-shadow:0 0 0 4px #00000066,0 0 34px #5b21b655,0 0 70px #b91c1c33;
     touch-action:none}
   .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
@@ -132,7 +132,7 @@
 
   <div class="overlay" id="overlay-start">
     <h2>Enter the Darkness</h2>
-    <p>Guide the serpent through the dying kingdom. Every ember you devour makes you longer — and the darkness faster. One point for every second you survive, ten for every ember.</p>
+    <p>Guide the serpent through the dying kingdom. Five treasures glow in the dark at once: embers worth 10, violet crystals 20, golden crowns 50 — every bite makes you longer and the darkness faster. One point for every second you survive.</p>
     <button class="btn" id="btn-start" type="button">Play</button>
     <p class="keys">Tap the board to steer · Tap behind the serpent to reverse · Arrow keys / WASD</p>
   </div>
@@ -161,7 +161,7 @@
 
 <footer>
   <a href="./">← Back to Veylcrown</a><br>
-  <span class="keys">Tap board = steer · Space = pause · M = music · Enter = start / restart</span>
+  <span class="keys">Tap board = steer · Ember 10 · Crystal 20 · Crown 50 · Space = pause · M = music</span>
 </footer>
 
 <script>
@@ -176,6 +176,15 @@
 var COLS = 21, ROWS = 21;
 var DIRS = { up:{x:0,y:-1}, down:{x:0,y:1}, left:{x:-1,y:0}, right:{x:1,y:0} };
 var FOOD_POINTS = 10, SURVIVAL_POINTS_PER_SECOND = 1;
+var MAX_FOODS = 5;            /* treasures glowing on the board at once */
+/* Three kinds of food. Embers are the staple (+10, grow 1), violet
+   crystals are richer (+20, grow 2) and golden crowns are rare
+   (+50, grow 3). Respawn weights keep crowns special. */
+var FOOD_TYPES = {
+  ember:   { points:10, growth:1, weight:0.60 },
+  crystal: { points:20, growth:2, weight:0.30 },
+  crown:   { points:50, growth:3, weight:0.10 }
+};
 var START_SPEED = 7;          /* cells per second */
 var SPEED_PER_FOOD = 0.22;    /* gradual acceleration */
 var MAX_SPEED = 17;
@@ -186,20 +195,45 @@ function createState() {
   return {
     snake: [{x:cx,y:cy},{x:cx-1,y:cy},{x:cx-2,y:cy}],
     dir: DIRS.right, pendingDirs: [],
-    food: null, score: 0, foodEaten: 0, elapsedMs: 0,
+    foods: [], pendingGrowth: 0, score: 0, foodEaten: 0, elapsedMs: 0,
     speed: START_SPEED, alive: true
   };
 }
-function placeFood(state, rand) {
+function pickFoodType(rand) {
+  var r = rand(), acc = 0, name;
+  for (name in FOOD_TYPES) { acc += FOOD_TYPES[name].weight; if (r < acc) return name; }
+  return 'ember';
+}
+/* Spawn one food of the given (or a weighted-random) type on a free
+   cell — never on the serpent, never on another food. */
+function spawnFood(state, rand, type) {
   rand = rand || Math.random;
   var occupied = {};
-  state.snake.forEach(function(s){ occupied[s.x+','+s.y] = true; });
+  state.snake.forEach(function(sg){ occupied[sg.x+','+sg.y] = true; });
+  state.foods.forEach(function(f){ occupied[f.x+','+f.y] = true; });
   var free = [];
   for (var x=0;x<COLS;x++) for (var y=0;y<ROWS;y++)
     if (!occupied[x+','+y]) free.push({x:x,y:y});
-  if (!free.length) { state.food = null; return null; }
-  state.food = free[Math.floor(rand()*free.length)];
-  return state.food;
+  if (!free.length) return null;
+  var cell = free[Math.floor(rand()*free.length)];
+  var t = (type && FOOD_TYPES[type]) ? type : pickFoodType(rand);
+  var food = { x:cell.x, y:cell.y, type:t,
+               points:FOOD_TYPES[t].points, growth:FOOD_TYPES[t].growth,
+               phase:rand()*Math.PI*2 };
+  state.foods.push(food);
+  return food;
+}
+/* Fill the board up to MAX_FOODS. The opening spread is fixed so all
+   three kinds are visible from the first second. */
+function placeFoods(state, rand) {
+  rand = rand || Math.random;
+  var opening = ['ember','ember','ember','crystal','crown'];
+  while (state.foods.length < MAX_FOODS) {
+    var type = state.foodEaten === 0 && state.foods.length < opening.length
+      ? opening[state.foods.length] : null;
+    if (!spawnFood(state, rand, type)) break;
+  }
+  return state.foods;
 }
 function queueDirection(state, name) {
   var d = DIRS[name]; if (!d) return;
@@ -236,21 +270,26 @@ function step(state) {
   }
   var head = { x: state.snake[0].x + state.dir.x, y: state.snake[0].y + state.dir.y };
   if (head.x < 0 || head.y < 0 || head.x >= COLS || head.y >= ROWS) { state.alive = false; return 'die'; }
-  var eating = state.food && head.x === state.food.x && head.y === state.food.y;
+  var eaten = null;
+  for (var fi=0; fi<state.foods.length; fi++)
+    if (head.x === state.foods[fi].x && head.y === state.foods[fi].y) { eaten = state.foods[fi]; break; }
   /* Body collision: the tail cell frees up unless we are growing. */
-  var body = eating ? state.snake : state.snake.slice(0, -1);
+  var growing = !!eaten || state.pendingGrowth > 0;
+  var body = growing ? state.snake : state.snake.slice(0, -1);
   for (var i=0;i<body.length;i++)
     if (body[i].x === head.x && body[i].y === head.y) { state.alive = false; return 'die'; }
   state.snake.unshift(head);
-  if (eating) {
+  if (eaten) {
+    state.foods.splice(state.foods.indexOf(eaten), 1);
     state.foodEaten++;
-    state.score += FOOD_POINTS;
+    state.score += eaten.points;
+    state.pendingGrowth += eaten.growth;
     state.speed = Math.min(MAX_SPEED, START_SPEED + state.foodEaten * SPEED_PER_FOOD);
-    placeFood(state);
-    return 'eat';
+    spawnFood(state);            /* a new treasure takes its place */
   }
-  state.snake.pop();
-  return 'move';
+  if (state.pendingGrowth > 0) state.pendingGrowth--;
+  else state.snake.pop();
+  return eaten ? 'eat' : 'move';
 }
 function formatTime(ms) {
   var s = Math.floor(ms/1000);
@@ -258,8 +297,9 @@ function formatTime(ms) {
 }
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { COLS:COLS, ROWS:ROWS, DIRS:DIRS, createState:createState,
-    placeFood:placeFood, queueDirection:queueDirection, tapDirection:tapDirection,
-    step:step, formatTime:formatTime,
+    spawnFood:spawnFood, placeFoods:placeFoods, pickFoodType:pickFoodType,
+    queueDirection:queueDirection, tapDirection:tapDirection,
+    step:step, formatTime:formatTime, FOOD_TYPES:FOOD_TYPES, MAX_FOODS:MAX_FOODS,
     FOOD_POINTS:FOOD_POINTS, START_SPEED:START_SPEED, MAX_SPEED:MAX_SPEED };
 }
 
@@ -281,7 +321,7 @@ if (typeof document !== 'undefined') (function(){
   var highscore = loadHighscore();
   hudHigh.textContent = highscore;
 
-  var state = createState(); placeFood(state);
+  var state = createState(); placeFoods(state);
   var mode = 'ready';           /* ready | playing | paused | over */
   var accumulator = 0, lastTs = null, survivalCarry = 0;
   var prevSnake = state.snake.map(function(s){return {x:s.x,y:s.y};});
@@ -342,7 +382,7 @@ if (typeof document !== 'undefined') (function(){
   /* ----- Game flow ----- */
   function startGame(){
     ensureAudio();
-    state = createState(); placeFood(state);
+    state = createState(); placeFoods(state);
     prevSnake = state.snake.map(function(s){return {x:s.x,y:s.y};});
     accumulator = 0; survivalCarry = 0; lastTs = null;
     mode = 'playing'; showOverlay(null); updateHud(); sfxStart();
@@ -388,64 +428,294 @@ if (typeof document !== 'undefined') (function(){
     draw(mode === 'playing' ? Math.min(1, accumulator / (1000/state.speed)) : 1);
   }
 
-  /* ----- Rendering ----- */
-  function draw(t){
-    var W = canvas.width, cell = W / COLS;
-    ctx.clearRect(0,0,W,W);
-    /* board */
-    var grad = ctx.createRadialGradient(W/2,W/2,W*0.1,W/2,W/2,W*0.75);
-    /* semi-transparent board so the animated backdrop glows through faintly */
-    grad.addColorStop(0,'rgba(22,18,31,.84)'); grad.addColorStop(1,'rgba(9,9,16,.9)');
+  /* ----- Rendering -----
+     The board itself is alive: the hero-loop video glows through a
+     translucent board, and inside the canvas a crimson nebula breathes,
+     an eclipse ring slowly turns, embers drift upward and light waves
+     sweep the grid. All of it loops smoothly, stays dim behind the
+     gameplay, and freezes under prefers-reduced-motion. The canvas
+     animation carries the look alone when no video file is present. */
+  var reduceMotionBoard = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var boardEmbers = [];
+  for (var be=0; be<46; be++) boardEmbers.push({
+    x:Math.random(), y:Math.random(), r:Math.random()*1.9+0.5,
+    s:Math.random()*0.016+0.005, drift:(Math.random()-.5)*0.006,
+    hue:Math.random()<0.6 ? '248,113,113' : '192,132,252',
+    a:Math.random()*0.5+0.18, ph:Math.random()*Math.PI*2
+  });
+  var trail = [];   /* fading glow motes shed by the serpent */
+  function drawBoardBackdrop(W, cell, now){
+    var t = reduceMotionBoard ? 0 : now/1000;
+    /* translucent board: the animated backdrop video glows through */
+    var grad = ctx.createRadialGradient(W/2,W/2,W*0.08,W/2,W/2,W*0.78);
+    grad.addColorStop(0,'rgba(26,16,38,.46)');
+    grad.addColorStop(.62,'rgba(16,10,24,.58)');
+    grad.addColorStop(1,'rgba(7,7,13,.72)');
     ctx.fillStyle = grad; ctx.fillRect(0,0,W,W);
-    ctx.strokeStyle = '#ffffff08'; ctx.lineWidth = 1;
+    /* breathing nebula glows, crimson and violet, drifting on slow orbits */
+    var blobs = [
+      {x:.50+Math.sin(t*.11)*.16, y:.34+Math.cos(t*.09)*.12, r:.62, c:'185,28,28',  a:.30+.07*Math.sin(t*.5)},
+      {x:.22+Math.cos(t*.07)*.10, y:.78+Math.sin(t*.10)*.10, r:.50, c:'124,58,237', a:.24+.06*Math.sin(t*.4+2)},
+      {x:.82+Math.sin(t*.08+3)*.09, y:.80+Math.cos(t*.12)*.08, r:.44, c:'219,39,119', a:.16+.05*Math.sin(t*.6+4)}
+    ];
+    blobs.forEach(function(b){
+      var g = ctx.createRadialGradient(b.x*W,b.y*W,0,b.x*W,b.y*W,b.r*W);
+      g.addColorStop(0,'rgba('+b.c+','+b.a.toFixed(3)+')');
+      g.addColorStop(1,'rgba('+b.c+',0)');
+      ctx.fillStyle = g; ctx.fillRect(0,0,W,W);
+    });
+    /* the eclipse: a dark disc with a burning rim, slowly turning */
+    var ex=W*.5, ey=W*.40, er=W*.30;
+    var eg = ctx.createRadialGradient(ex,ey,er*.55,ex,ey,er*1.25);
+    eg.addColorStop(0,'rgba(5,3,8,.34)');
+    eg.addColorStop(.78,'rgba(5,3,8,.20)');
+    eg.addColorStop(.92,'rgba(239,68,68,'+(0.20+0.06*Math.sin(t*.8)).toFixed(3)+')');
+    eg.addColorStop(1,'rgba(239,68,68,0)');
+    ctx.fillStyle = eg;
+    ctx.beginPath(); ctx.arc(ex,ey,er*1.25,0,Math.PI*2); ctx.fill();
+    ctx.save();
+    ctx.translate(ex,ey); ctx.rotate(t*.05);
+    ctx.strokeStyle = 'rgba(248,113,113,.20)'; ctx.lineWidth = Math.max(1.2,W*.0035);
+    ctx.setLineDash([W*.05,W*.035]);
+    ctx.beginPath(); ctx.arc(0,0,er,0,Math.PI*2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+    /* light wave sweeping diagonally across the grid */
+    if (!reduceMotionBoard) {
+      var sweep = ((t*.07) % 1.6) - .3;
+      var wg = ctx.createLinearGradient(W*(sweep-.18),0,W*(sweep+.18),W);
+      wg.addColorStop(0,'rgba(167,139,250,0)');
+      wg.addColorStop(.5,'rgba(167,139,250,.07)');
+      wg.addColorStop(1,'rgba(167,139,250,0)');
+      ctx.fillStyle = wg; ctx.fillRect(0,0,W,W);
+    }
+    /* grid, faintly alive */
+    ctx.strokeStyle = 'rgba(255,255,255,'+(0.045+0.02*Math.sin(t*.9)).toFixed(3)+')';
+    ctx.lineWidth = 1;
     for (var i=1;i<COLS;i++){
       ctx.beginPath(); ctx.moveTo(i*cell,0); ctx.lineTo(i*cell,W); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0,i*cell); ctx.lineTo(W,i*cell); ctx.stroke();
     }
-    /* ember food */
-    if (state.food) {
-      var fx = (state.food.x+.5)*cell, fy = (state.food.y+.5)*cell;
-      var pulse = 1 + 0.16*Math.sin(performance.now()/180);
-      var fg = ctx.createRadialGradient(fx,fy,1,fx,fy,cell*0.85*pulse);
-      fg.addColorStop(0,'#fff7d6'); fg.addColorStop(.35,'#f59e0b');
-      fg.addColorStop(.7,'#dc2626'); fg.addColorStop(1,'rgba(220,38,38,0)');
+    /* embers drifting up through the board */
+    boardEmbers.forEach(function(p){
+      if (!reduceMotionBoard) {
+        p.y -= p.s/60; p.x += p.drift/60 + Math.sin(t*1.3+p.ph)*0.00035;
+        if (p.y < -0.02) { p.y = 1.02; p.x = Math.random(); }
+        if (p.x < -0.02) p.x = 1.02; if (p.x > 1.02) p.x = -0.02;
+      }
+      var tw = .65 + .35*Math.sin(t*2.2+p.ph);
+      ctx.fillStyle = 'rgba('+p.hue+','+(p.a*tw).toFixed(3)+')';
+      ctx.shadowColor = 'rgba('+p.hue+',.8)'; ctx.shadowBlur = 6;
+      ctx.beginPath(); ctx.arc(p.x*W,p.y*W,p.r*(W/630+0.4),0,Math.PI*2); ctx.fill();
+      ctx.shadowBlur = 0;
+    });
+  }
+  function drawFood(f, cell, now){
+    var t = reduceMotionBoard ? 0 : now/1000;
+    var bob = reduceMotionBoard ? 0 : Math.sin(t*2.4+f.phase)*cell*0.055;
+    var fx=(f.x+.5)*cell, fy=(f.y+.5)*cell+bob;
+    var pulse = 1 + (reduceMotionBoard?0:0.14*Math.sin(t*3.4+f.phase));
+    ctx.save(); ctx.translate(fx,fy);
+    if (f.type === 'ember') {
+      var fg = ctx.createRadialGradient(0,0,1,0,0,cell*0.9*pulse);
+      fg.addColorStop(0,'#fff7d6'); fg.addColorStop(.32,'#fbbf24');
+      fg.addColorStop(.68,'#dc2626'); fg.addColorStop(1,'rgba(220,38,38,0)');
       ctx.fillStyle = fg;
-      ctx.beginPath(); ctx.arc(fx,fy,cell*0.85*pulse,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0,0,cell*0.9*pulse,0,Math.PI*2); ctx.fill();
+      /* flame tongue flickering above the ember */
+      var fl = reduceMotionBoard?0:Math.sin(t*9+f.phase)*cell*0.05;
+      var flame = ctx.createRadialGradient(fl,-cell*.30,1,fl,-cell*.30,cell*.34*pulse);
+      flame.addColorStop(0,'rgba(255,243,196,.95)');
+      flame.addColorStop(.55,'rgba(245,158,11,.65)');
+      flame.addColorStop(1,'rgba(245,158,11,0)');
+      ctx.fillStyle = flame;
+      ctx.beginPath();
+      ctx.ellipse(fl,-cell*.30,cell*.17*pulse,cell*.34*pulse,0,0,Math.PI*2);
+      ctx.fill();
       ctx.fillStyle = '#fff3c4';
-      ctx.beginPath(); ctx.arc(fx,fy,cell*0.20*pulse,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0,0,cell*0.20*pulse,0,Math.PI*2); ctx.fill();
+    } else if (f.type === 'crystal') {
+      var cg = ctx.createRadialGradient(0,0,1,0,0,cell*0.95*pulse);
+      cg.addColorStop(0,'rgba(233,213,255,.9)');
+      cg.addColorStop(.4,'rgba(168,85,247,.55)');
+      cg.addColorStop(1,'rgba(124,58,237,0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath(); ctx.arc(0,0,cell*0.95*pulse,0,Math.PI*2); ctx.fill();
+      ctx.rotate(reduceMotionBoard?0:Math.sin(t*1.6+f.phase)*0.35);
+      var r = cell*0.40*pulse;
+      var body = ctx.createLinearGradient(0,-r,0,r);
+      body.addColorStop(0,'#e9d5ff'); body.addColorStop(.45,'#a855f7');
+      body.addColorStop(1,'#5b21b6');
+      ctx.fillStyle = body;
+      ctx.shadowColor = '#a855f7'; ctx.shadowBlur = 14;
+      ctx.beginPath();               /* faceted diamond */
+      ctx.moveTo(0,-r); ctx.lineTo(r*.62,-r*.18); ctx.lineTo(r*.34,r*.78);
+      ctx.lineTo(0,r); ctx.lineTo(-r*.34,r*.78); ctx.lineTo(-r*.62,-r*.18);
+      ctx.closePath(); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.lineWidth = Math.max(1,cell*.035);
+      ctx.beginPath(); ctx.moveTo(0,-r); ctx.lineTo(0,r); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-r*.62,-r*.18); ctx.lineTo(r*.62,-r*.18); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      ctx.beginPath(); ctx.arc(-r*.22,-r*.42,cell*.055,0,Math.PI*2); ctx.fill();
+    } else { /* crown */
+      var kg = ctx.createRadialGradient(0,0,1,0,0,cell*1.05*pulse);
+      kg.addColorStop(0,'rgba(254,243,199,.95)');
+      kg.addColorStop(.42,'rgba(245,197,66,.55)');
+      kg.addColorStop(1,'rgba(217,164,65,0)');
+      ctx.fillStyle = kg;
+      ctx.beginPath(); ctx.arc(0,0,cell*1.05*pulse,0,Math.PI*2); ctx.fill();
+      /* rotating sparkle rays */
+      ctx.save(); ctx.rotate(reduceMotionBoard?0:t*.9+f.phase);
+      ctx.strokeStyle = 'rgba(253,224,71,.55)';
+      ctx.lineWidth = Math.max(1,cell*.045); ctx.lineCap='round';
+      for (var ri=0; ri<4; ri++){
+        ctx.rotate(Math.PI/2);
+        ctx.beginPath(); ctx.moveTo(0,-cell*.52*pulse); ctx.lineTo(0,-cell*.72*pulse); ctx.stroke();
+      }
+      ctx.restore();
+      var w = cell*0.78*pulse, h = cell*0.52*pulse;
+      var gold = ctx.createLinearGradient(0,-h/2,0,h/2);
+      gold.addColorStop(0,'#fde68a'); gold.addColorStop(.55,'#f59e0b');
+      gold.addColorStop(1,'#b45309');
+      ctx.fillStyle = gold;
+      ctx.shadowColor = '#f59e0b'; ctx.shadowBlur = 16;
+      ctx.beginPath();               /* crown silhouette */
+      ctx.moveTo(-w/2,h/2); ctx.lineTo(-w/2,-h*.18); ctx.lineTo(-w*.24,h*.10);
+      ctx.lineTo(0,-h/2); ctx.lineTo(w*.24,h*.10); ctx.lineTo(w/2,-h*.18);
+      ctx.lineTo(w/2,h/2); ctx.closePath(); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#991b1b';     /* crimson gems */
+      [-w*.26,0,w*.26].forEach(function(gx){
+        ctx.beginPath(); ctx.arc(gx,h*.26,cell*.065,0,Math.PI*2); ctx.fill();
+      });
+      ctx.fillStyle = '#fff7d6';     /* spike tips */
+      [[-w/2,-h*.18],[0,-h/2],[w/2,-h*.18]].forEach(function(pt){
+        ctx.beginPath(); ctx.arc(pt[0],pt[1],cell*.06,0,Math.PI*2); ctx.fill();
+      });
     }
+    ctx.restore();
+  }
+  function draw(t){
+    var W = canvas.width, cell = W / COLS;
+    var now = performance.now();
+    ctx.clearRect(0,0,W,W);
+    drawBoardBackdrop(W, cell, now);
+    /* treasures, five at a time */
+    state.foods.forEach(function(f){ drawFood(f, cell, now); });
     /* serpent, interpolated between cells for continuous motion */
     var pts = state.snake.map(function(seg, idx){
       var prev = prevSnake[Math.min(idx, prevSnake.length-1)] || seg;
-      /* avoid sliding across the board after growth/wrap artefacts */
       var dx = seg.x - prev.x, dy = seg.y - prev.y;
       if (Math.abs(dx) > 1 || Math.abs(dy) > 1) { prev = seg; }
       return { x:(prev.x + (seg.x-prev.x)*t + .5)*cell,
                y:(prev.y + (seg.y-prev.y)*t + .5)*cell };
     });
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (var pass=0; pass<2; pass++){
-      for (var j=pts.length-1; j>0; j--){
-        var ratio = j / Math.max(1, pts.length-1);
-        ctx.strokeStyle = pass === 0
-          ? 'rgba(124,58,237,' + (0.30*(1-ratio)+0.08) + ')'
-          : 'hsl(' + (268 - ratio*40) + ',72%,' + (52 - ratio*26) + '%)';
-        ctx.lineWidth = cell * (pass === 0 ? 1.05 : 0.78) * (1 - ratio*0.45);
-        ctx.beginPath(); ctx.moveTo(pts[j].x, pts[j].y); ctx.lineTo(pts[j-1].x, pts[j-1].y); ctx.stroke();
-      }
+    /* glow motes shed while playing */
+    if (mode === 'playing' && !reduceMotionBoard && pts.length) {
+      var tail = pts[pts.length-1];
+      trail.push({x:tail.x+(Math.random()-.5)*cell*.4,
+                  y:tail.y+(Math.random()-.5)*cell*.4,
+                  r:cell*(0.05+Math.random()*0.09), life:1,
+                  hue:Math.random()<0.6?'168,85,247':'239,68,68'});
+      if (trail.length > 70) trail.splice(0, trail.length-70);
     }
-    /* head with crimson eyes */
-    var h = pts[0];
-    ctx.fillStyle = '#7c3aed';
-    ctx.shadowColor = '#8b5cf6'; ctx.shadowBlur = 16;
-    ctx.beginPath(); ctx.arc(h.x, h.y, cell*0.46, 0, Math.PI*2); ctx.fill();
+    trail = trail.filter(function(m){ return m.life > 0; });
+    trail.forEach(function(m){
+      m.life -= 0.022; m.y -= cell*0.006;
+      ctx.fillStyle = 'rgba('+m.hue+','+(0.34*Math.max(0,m.life)).toFixed(3)+')';
+      ctx.beginPath(); ctx.arc(m.x,m.y,m.r*(0.5+m.life*0.5),0,Math.PI*2); ctx.fill();
+    });
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    /* outer aura */
+    for (var j=pts.length-1; j>0; j--){
+      var ratioA = j / Math.max(1, pts.length-1);
+      ctx.strokeStyle = 'rgba(147,51,234,'+(0.34*(1-ratioA)+0.07).toFixed(3)+')';
+      ctx.lineWidth = cell * 1.18 * (1 - ratioA*0.5);
+      ctx.beginPath(); ctx.moveTo(pts[j].x, pts[j].y); ctx.lineTo(pts[j-1].x, pts[j-1].y); ctx.stroke();
+    }
+    /* body: tapered, gradient crimson head to violet tail, glossy spine */
+    for (var k=pts.length-1; k>0; k--){
+      var ratio = k / Math.max(1, pts.length-1);
+      var hue = 348 - ratio*78;                    /* crimson -> violet */
+      ctx.strokeStyle = 'hsl('+hue.toFixed(0)+',82%,'+(54-ratio*20).toFixed(0)+'%)';
+      ctx.lineWidth = cell * 0.84 * (1 - ratio*0.52);
+      ctx.shadowColor = 'hsla('+hue.toFixed(0)+',90%,60%,.75)';
+      ctx.shadowBlur = k < 4 ? 14 : 6;
+      ctx.beginPath(); ctx.moveTo(pts[k].x, pts[k].y); ctx.lineTo(pts[k-1].x, pts[k-1].y); ctx.stroke();
+    }
     ctx.shadowBlur = 0;
-    var d = state.dir, px = -d.y, py = d.x;
-    ctx.fillStyle = '#fca5a5';
-    [-1,1].forEach(function(s){
+    /* scale rings along the body */
+    ctx.strokeStyle = 'rgba(10,6,16,.35)';
+    for (var q=1; q<pts.length; q++){
+      var rr = q / Math.max(1, pts.length-1);
+      ctx.lineWidth = Math.max(1, cell*0.05);
       ctx.beginPath();
-      ctx.arc(h.x + d.x*cell*0.16 + px*s*cell*0.18,
-              h.y + d.y*cell*0.16 + py*s*cell*0.18, cell*0.085, 0, Math.PI*2);
+      ctx.arc(pts[q].x, pts[q].y, cell*0.40*(1-rr*0.52), 0, Math.PI*2);
+      ctx.stroke();
+    }
+    /* bright spine highlight */
+    for (var m2=pts.length-1; m2>0; m2--){
+      var ratioH = m2 / Math.max(1, pts.length-1);
+      ctx.strokeStyle = 'rgba(255,235,240,'+(0.34*(1-ratioH)+0.05).toFixed(3)+')';
+      ctx.lineWidth = cell * 0.20 * (1 - ratioH*0.5);
+      ctx.beginPath();
+      ctx.moveTo(pts[m2].x, pts[m2].y-cell*0.13);
+      ctx.lineTo(pts[m2-1].x, pts[m2-1].y-cell*0.13);
+      ctx.stroke();
+    }
+    /* head: glossy orb, crown spikes, glowing eyes, flicking tongue */
+    var h = pts[0], d = state.dir, px = -d.y, py = d.x;
+    var headR = cell*0.52;
+    var hg = ctx.createRadialGradient(h.x-headR*.35,h.y-headR*.4,headR*.15,h.x,h.y,headR*1.15);
+    hg.addColorStop(0,'#fda4af'); hg.addColorStop(.38,'#e11d48');
+    hg.addColorStop(.78,'#7e22ce'); hg.addColorStop(1,'#4c1d95');
+    ctx.fillStyle = hg;
+    ctx.shadowColor = '#e11d48'; ctx.shadowBlur = 20;
+    ctx.beginPath(); ctx.arc(h.x, h.y, headR, 0, Math.PI*2); ctx.fill();
+    ctx.shadowBlur = 0;
+    /* little crown spikes on top of the head */
+    ctx.fillStyle = '#f59e0b';
+    ctx.shadowColor = '#f59e0b'; ctx.shadowBlur = 8;
+    [-0.34,0,0.34].forEach(function(off){
+      var bx = h.x + px*off*cell - d.x*headR*.55;
+      var by = h.y + py*off*cell - d.y*headR*.55;
+      var tipx = bx - d.x*cell*.30, tipy = by - d.y*cell*.30 - cell*.10;
+      ctx.beginPath();
+      ctx.moveTo(bx+px*cell*.11, by+py*cell*.11);
+      ctx.lineTo(tipx, tipy);
+      ctx.lineTo(bx-px*cell*.11, by-py*cell*.11);
+      ctx.closePath(); ctx.fill();
+    });
+    ctx.shadowBlur = 0;
+    /* tongue, flicking now and then while playing */
+    var flick = mode === 'playing' && !reduceMotionBoard &&
+                (now % 1600) < 260;
+    if (flick) {
+      var tx = h.x + d.x*headR*1.55, ty = h.y + d.y*headR*1.55;
+      ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = Math.max(1.4,cell*.07);
+      ctx.beginPath(); ctx.moveTo(h.x+d.x*headR*.8, h.y+d.y*headR*.8);
+      ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(tx,ty); ctx.lineTo(tx+d.x*cell*.14+px*cell*.11, ty+d.y*cell*.14+py*cell*.11);
+      ctx.moveTo(tx,ty); ctx.lineTo(tx+d.x*cell*.14-px*cell*.11, ty+d.y*cell*.14-py*cell*.11);
+      ctx.stroke();
+    }
+    /* eyes: white-hot with crimson pupils, aimed along travel */
+    [-1,1].forEach(function(s2){
+      var ex2 = h.x + d.x*cell*0.20 + px*s2*cell*0.21;
+      var ey2 = h.y + d.y*cell*0.20 + py*s2*cell*0.21;
+      ctx.fillStyle = '#fff7ed';
+      ctx.shadowColor = '#fda4af'; ctx.shadowBlur = 9;
+      ctx.beginPath(); ctx.arc(ex2,ey2,cell*0.125,0,Math.PI*2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#7f1d1d';
+      ctx.beginPath();
+      ctx.arc(ex2+d.x*cell*0.045, ey2+d.y*cell*0.045, cell*0.062, 0, Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex2-cell*0.035, ey2-cell*0.04, cell*0.032, 0, Math.PI*2);
       ctx.fill();
     });
   }
