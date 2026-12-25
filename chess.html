@@ -1539,11 +1539,92 @@ function engineInfo() { return lastSearchInfo; }
    (workerFactory returns a Worker-like object) so the UCI
    conversation is unit-testable in Node with a mock worker.
    Any failure rejects, and the UI falls back to findBestMove. */
+/* Level calibration (2026-12-25): Stockfish's own Skill Level
+   floor is about 1320 Elo, so Skill 1 still played ~1300-1450
+   and Skill 10 was practically unbeatable. Easy therefore uses
+   full-strength MultiPV analysis plus pickWeakMove below, which
+   deliberately chooses worse moves with controlled frequency
+   (target roughly 700 Elo). Medium uses UCI_LimitStrength with
+   UCI_Elo 1600. Hard is unchanged full strength. */
 var STOCKFISH_LEVELS = {
-  easy:   { skill: 1,  movetime: 100,  depth: 8 },
-  medium: { skill: 10, movetime: 500,  depth: 0 },
+  easy:   { skill: 20, movetime: 200,  depth: 10, multipv: 24, weak: true },
+  medium: { skill: 20, movetime: 500,  depth: 0,  elo: 1600 },
   hard:   { skill: 20, movetime: 5000, depth: 0 }
 };
+/* Choose a deliberately weakened move from MultiPV candidates
+   [{uci, score (cp, side to move), mate (moves, signed) or null}].
+   Mixture model of a ~700 player: mostly reasonable moves, often
+   an inaccuracy, sometimes a real blunder (hanging material),
+   but mate in 1 is usually taken and the play is never purely
+   random. rand is injectable for tests. Returns the candidate. */
+function pickWeakMove(candidates, rand) {
+  rand = rand || Math.random;
+  var seen = {}, list = [];
+  (candidates || []).forEach(function (c) {
+    if (!c || !c.uci || seen[c.uci]) return;
+    seen[c.uci] = true;
+    var eff = c.mate ? (c.mate > 0 ? 2000 : -2000)
+                     : Math.max(-2000, Math.min(2000, c.score || 0));
+    list.push({ uci: c.uci, score: c.score || 0, mate: c.mate || null,
+                eff: eff });
+  });
+  if (!list.length) return null;
+  list.sort(function (a, b) { return b.eff - a.eff; });
+  var best = list[0];
+  list.forEach(function (c) { c.loss = best.eff - c.eff; });
+  function weighted(pool, weightOf) {
+    var total = 0, weights = pool.map(function (c) {
+      var w = weightOf(c); total += w; return w;
+    });
+    var pick = rand() * total;
+    for (var i = 0; i < pool.length; i++) {
+      pick -= weights[i];
+      if (pick <= 0) return pool[i];
+    }
+    return pool[pool.length - 1];
+  }
+  function normalPick(pool) {
+    return weighted(pool, function (c) {
+      return Math.exp(-c.loss / 70);
+    });
+  }
+  /* Mate handling: a beginner usually spots mate in 1, often
+     misses longer mates. */
+  if (best.mate === 1) {
+    if (rand() < 0.85 || list.length === 1) return best;
+    return normalPick(list.slice(1));
+  }
+  if (best.mate && best.mate > 1) {
+    if (rand() < 0.55 || list.length === 1) return best;
+    return normalPick(list.slice(1));
+  }
+  var normal = list.filter(function (c) { return c.loss <= 250; });
+  var inacc = list.filter(function (c) {
+    return c.loss >= 70 && c.loss <= 400;
+  });
+  var blunder = list.filter(function (c) { return c.loss >= 250; });
+  var roll = rand();
+  if (roll < 0.50) return normalPick(normal.length ? normal : list);
+  if (roll < 0.82) {
+    if (inacc.length) {
+      return weighted(inacc, function (c) {
+        return Math.exp(-(c.loss - 70) / 180);
+      });
+    }
+    return normalPick(normal.length ? normal : list);
+  }
+  if (blunder.length) {
+    return weighted(blunder, function (c) {
+      return Math.exp(-(Math.min(c.loss, 1200) - 250) / 350);
+    });
+  }
+  if (inacc.length) {
+    return weighted(inacc, function (c) {
+      return Math.exp(-(c.loss - 70) / 180);
+    });
+  }
+  return normalPick(normal.length ? normal : list);
+}
 function stateToFEN(s) {
   var rows = [];
   for (var r = 0; r < 8; r++) {
@@ -1596,12 +1677,33 @@ function createStockfishClient(workerFactory, opts) {
     } else if (pending.kind === 'search') {
       var dm = line.match(/^info .*?\bdepth (\d+)/);
       if (dm) pending.depth = +dm[1];
+      /* MultiPV candidate lines for the Easy weakness logic.
+         Bound lines are not exact scores, so they are skipped. */
+      var mm = line.match(/^info .*?\bmultipv (\d+) score (cp|mate) (-?\d+)(?! (?:upper|lower)bound)\b.*?\bpv (\S+)/);
+      if (mm) {
+        var cand = { uci: mm[4], score: 0, mate: null };
+        if (mm[2] === 'mate') cand.mate = +mm[3];
+        else cand.score = +mm[3];
+        pending.candidates[+mm[1]] = cand;
+      }
       var bm = line.match(/^bestmove (\S+)/);
       if (bm) {
         var p3 = pending; pending = null;
         clearTimeout(p3.timer);
-        p3.resolve({ uci: bm[1], depth: p3.depth || 0,
-                     ms: Date.now() - p3.started });
+        var result = { uci: bm[1], depth: p3.depth || 0,
+                       ms: Date.now() - p3.started };
+        if (p3.weak) {
+          var cands = Object.keys(p3.candidates).map(function (k) {
+            return p3.candidates[k];
+          });
+          var chosen = pickWeakMove(cands, p3.rand);
+          if (chosen) {
+            result.uci = chosen.uci;
+            result.weak = true;
+            result.loss = chosen.loss || 0;
+          }
+        }
+        p3.resolve(result);
       }
     }
   }
@@ -1612,6 +1714,7 @@ function createStockfishClient(workerFactory, opts) {
         reject(new Error('Stockfish timeout (' + kind + ')'));
       }, timeoutMs);
       pending = { kind: kind, depth: 0, started: Date.now(), timer: timer,
+        candidates: {}, weak: false, rand: null,
         resolve: function (v) { clearTimeout(timer); resolve(v); },
         reject: function (e) { clearTimeout(timer); reject(e); } };
     });
@@ -1632,15 +1735,28 @@ function createStockfishClient(workerFactory, opts) {
     ready.catch(function () { ready = null; });
     return ready;
   }
-  function requestMove(fen, difficulty) {
+  function requestMove(fen, difficulty, rand) {
     var cfg = STOCKFISH_LEVELS[difficulty] || STOCKFISH_LEVELS.medium;
     var run = queue.then(async function () {
       await ensureReady();
+      /* Set every strength option explicitly on each request so
+         switching level mid-game cannot leak settings (notably
+         UCI_LimitStrength from Medium into Easy/Hard). */
+      worker.postMessage('setoption name MultiPV value ' +
+        (cfg.multipv || 1));
+      if (cfg.elo) {
+        worker.postMessage('setoption name UCI_LimitStrength value true');
+        worker.postMessage('setoption name UCI_Elo value ' + cfg.elo);
+      } else {
+        worker.postMessage('setoption name UCI_LimitStrength value false');
+      }
       worker.postMessage('setoption name Skill Level value ' + cfg.skill);
       worker.postMessage('position fen ' + fen);
       var started = Date.now();
       var resultPromise = waitFor('search', cfg.movetime + 15000);
       pending.started = started;
+      pending.weak = !!cfg.weak;
+      pending.rand = rand || Math.random;
       worker.postMessage('go movetime ' + cfg.movetime +
         (cfg.depth ? ' depth ' + cfg.depth : ''));
       return resultPromise;
@@ -1676,7 +1792,7 @@ if (typeof module !== 'undefined' && module.exports) {
     OPENING_LINES: OPENING_LINES, bookCandidates: bookCandidates,
     bookMove: bookMove, openingName: openingName, moveSoundKind: moveSoundKind,
     stateToFEN: stateToFEN, uciToMove: uciToMove,
-    STOCKFISH_LEVELS: STOCKFISH_LEVELS,
+    STOCKFISH_LEVELS: STOCKFISH_LEVELS, pickWeakMove: pickWeakMove,
     createStockfishClient: createStockfishClient
   };
 }
@@ -2080,8 +2196,11 @@ if (typeof document !== 'undefined') (function () {
         var m = uciToMove(state, res.uci);
         if (!m) throw new Error('Illegal Stockfish move ' + res.uci);
         thinking = false;
-        lastEngineText = 'depth ' + res.depth + ' · ' +
-          (res.ms / 1000).toFixed(1) + 's';
+        /* Easy deliberately weakens the move, so a raw Stockfish
+           depth would be misleading; show the level instead. */
+        lastEngineText = res.weak
+          ? 'easy · ' + (res.ms / 1000).toFixed(1) + 's'
+          : 'depth ' + res.depth + ' · ' + (res.ms / 1000).toFixed(1) + 's';
         playMove(m);
       }).catch(function () {
         if (generation !== gameGeneration) return;
