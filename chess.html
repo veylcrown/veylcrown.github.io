@@ -128,6 +128,26 @@
   @keyframes pulse{from{filter:brightness(1)}to{filter:brightness(1.35)}}
   .sq:focus-visible{outline:2px solid var(--gold);outline-offset:-2px;z-index:2}
 
+  /* Crown Strike capture animation */
+  .strike-layer{position:fixed;inset:0;pointer-events:none;z-index:60}
+  .strike-piece{position:absolute;pointer-events:none}
+  .strike-piece svg{display:block;width:100%;height:100%}
+  .strike-attacker{animation:strike-slide .45s cubic-bezier(.2,.9,.3,1) both;
+    filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}
+  .strike-victim{animation:strike-fall .45s ease-in both}
+  .strike-ring{position:absolute;border-radius:50%;pointer-events:none;
+    border:3px solid rgba(239,68,68,.9);
+    box-shadow:0 0 18px rgba(185,28,28,.8),inset 0 0 18px rgba(185,28,28,.5);
+    animation:strike-ring .45s ease-out both}
+  @keyframes strike-slide{from{transform:translate(var(--dx),var(--dy)) scale(1.08)}
+    70%{transform:translate(0,0) scale(1.12)}to{transform:translate(0,0) scale(1)}}
+  @keyframes strike-fall{0%{transform:translateX(0) rotate(0);opacity:1;filter:brightness(2.2) sepia(1) hue-rotate(-45deg) saturate(4)}
+    25%{transform:translateX(-6%) rotate(-7deg);opacity:1}
+    45%{transform:translateX(5%) rotate(6deg);opacity:.95}
+    100%{transform:translateY(38%) rotate(72deg) scale(.82);opacity:0;filter:brightness(.6)}}
+  @keyframes strike-ring{from{transform:scale(.55);opacity:1}to{transform:scale(1.25);opacity:0}}
+  @media (prefers-reduced-motion:reduce){.strike-layer{display:none}}
+
   .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
     justify-content:center;gap:14px;text-align:center;padding:20px;z-index:3;
     background:radial-gradient(closest-side,#0a0a12d9,#050508f2);backdrop-filter:blur(2px)}
@@ -2110,8 +2130,50 @@ if (typeof document !== 'undefined') (function () {
     el('overlay-promo').hidden = false;
   }
 
+
+  function cellRect(sq) {
+    var row = Math.floor(sq / 8), file = sq % 8;
+    var r = orientation === 'w' ? row : 7 - row;
+    var f = orientation === 'w' ? file : 7 - file;
+    var cell = boardEl.children[r * 8 + f];
+    return cell ? cell.getBoundingClientRect() : null;
+  }
+  function animateCapture(m, fromRect, toRect, victimRect) {
+    if (!m.captured || !fromRect || !toRect) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var layer = document.createElement('div');
+    layer.className = 'strike-layer';
+    function ghost(rect, piece, cls) {
+      var g = document.createElement('div');
+      g.className = 'strike-piece ' + cls;
+      g.style.left = (rect.left + rect.width * 0.05) + 'px';
+      g.style.top = (rect.top + rect.height * 0.05) + 'px';
+      g.style.width = (rect.width * 0.9) + 'px';
+      g.style.height = (rect.height * 0.9) + 'px';
+      g.innerHTML = pieceSVG(colorOf(piece), piece.toLowerCase());
+      layer.appendChild(g);
+      return g;
+    }
+    var ring = document.createElement('div');
+    ring.className = 'strike-ring';
+    ring.style.left = (toRect.left + toRect.width * 0.06) + 'px';
+    ring.style.top = (toRect.top + toRect.height * 0.06) + 'px';
+    ring.style.width = (toRect.width * 0.88) + 'px';
+    ring.style.height = (toRect.height * 0.88) + 'px';
+    layer.appendChild(ring);
+    if (victimRect) ghost(victimRect, m.captured, 'strike-victim');
+    var atk = ghost(toRect, m.promotion || m.piece, 'strike-attacker');
+    atk.style.setProperty('--dx', (fromRect.left - toRect.left) + 'px');
+    atk.style.setProperty('--dy', (fromRect.top - toRect.top) + 'px');
+    document.body.appendChild(layer);
+    setTimeout(function () { layer.remove(); }, 500);
+  }
+
   function playMove(m) {
     var mover = colorOf(m.piece);
+    var capSq = m.epCapture ? (m.to + (mover === 'w' ? 8 : -8)) : m.to;
+    var fromRect = cellRect(m.from), toRect = cellRect(m.to);
+    var victimRect = m.captured ? cellRect(capSq) : null;
     notations.push(moveToSAN(state, m));
     history.push(state);
     state = makeMove(state, m);
@@ -2129,10 +2191,12 @@ if (typeof document !== 'undefined') (function () {
     if (over) {
       gameOver = true;
       render();
+      animateCapture(m, fromRect, toRect, victimRect);
       showGameOver(st, repetition[key] >= 3);
       return;
     }
     render();
+    animateCapture(m, fromRect, toRect, victimRect);
     maybeComputerMove();
   }
   function showGameOver(st, threefold) {
