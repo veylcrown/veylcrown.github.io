@@ -204,6 +204,18 @@ header {
     @media (prefers-reduced-motion:reduce){
       .hero-video{display:none}
     }
+
+    /* The Game: dropdown med CHESS och FALLEN BLOCKS */
+    .game-menu{position:relative}
+    .game-menu-btn{font:inherit;color:#eee;background:none;border:0;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+    .game-menu-btn:hover,.game-menu-btn[aria-expanded="true"]{color:#ff5964}
+    .game-menu-btn .caret{font-size:.65em;line-height:1;transition:transform .2s}
+    .game-menu-btn[aria-expanded="true"] .caret{transform:rotate(180deg)}
+    .game-menu-list{position:absolute;right:0;top:calc(100% + 12px);z-index:50;min-width:196px;margin:0;padding:6px;list-style:none;background:#0d0c0ef5;border:1px solid #ffffff26;border-radius:8px;box-shadow:0 16px 40px #000c}
+    .game-menu-list[hidden]{display:none}
+    .game-menu-list a{display:block;padding:11px 13px;border-radius:5px;font-size:.8rem;font-weight:700;letter-spacing:.14em;color:#f6f2f2;white-space:nowrap}
+    .game-menu-list a:hover,.game-menu-list a:focus-visible{background:#e1263526;color:#ff5964}
+    @media (prefers-reduced-motion:reduce){.game-menu-btn .caret{transition:none}}
   </style>
 </head>
 <body>
@@ -211,7 +223,7 @@ header {
   <div class="wrap">
     <nav aria-label="Main navigation">
       <a class="brand" href="#top">VEYL<span>CROWN</span></a>
-      <div class="navlinks"><a href="https://youtube.com/@veylcrown" target="_blank" rel="me noopener noreferrer">YouTube</a><a href="chess.html">The Game</a></div>
+      <div class="navlinks"><a href="https://youtube.com/@veylcrown" target="_blank" rel="me noopener noreferrer">YouTube</a><span class="game-menu"><button type="button" class="game-menu-btn" id="gameMenuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="gameMenuList">The Game <span class="caret" aria-hidden="true">▾</span></button><ul class="game-menu-list" id="gameMenuList" role="menu" aria-labelledby="gameMenuBtn" hidden><li role="none"><a role="menuitem" href="chess.html">CHESS</a></li><li role="none"><a role="menuitem" href="fallen-blocks/">FALLEN BLOCKS</a></li></ul></span></div>
     </nav>
   </div>
 </header>
@@ -386,6 +398,39 @@ header {
       else if (wasPlaying) { active.play().catch(function(){}); }
     });
     if (!saveData) start();  // automatisk start där webbläsaren tillåter
+  })();
+</script>
+<script>
+  // The Game-dropdown: tryck för att öppna/stänga, stäng vid tryck utanför eller Escape
+  (function(){
+    var btn = document.getElementById('gameMenuBtn');
+    var list = document.getElementById('gameMenuList');
+    if (!btn || !list) return;
+    var items = Array.prototype.slice.call(list.querySelectorAll('a'));
+    function isOpen(){ return btn.getAttribute('aria-expanded') === 'true'; }
+    function setOpen(open){
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      list.hidden = !open;
+    }
+    btn.addEventListener('click', function(){ setOpen(!isOpen()); });
+    btn.addEventListener('keydown', function(e){
+      if (e.key === 'ArrowDown' && !isOpen()) {
+        e.preventDefault(); setOpen(true); if (items[0]) items[0].focus();
+      }
+    });
+    list.addEventListener('keydown', function(e){
+      var i = items.indexOf(document.activeElement);
+      if (e.key === 'Escape') { setOpen(false); btn.focus(); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+      else if (e.key === 'Tab') { setOpen(false); }
+    });
+    document.addEventListener('click', function(e){
+      if (isOpen() && !e.target.closest('.game-menu')) setOpen(false);
+    });
+    document.addEventListener('keydown', function(e){
+      if (e.key === 'Escape' && isOpen()) { setOpen(false); btn.focus(); }
+    });
   })();
 </script>
 </body>

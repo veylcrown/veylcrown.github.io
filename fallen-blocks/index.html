@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VEYLCR0WN – FALLEN BLOCKS</title>
+<meta name="description" content="VEYLCR0WN – FALLEN BLOCKS. Ett gotiskt blockspel från Kingdom of Veyl: stapla de fallna blocken under blodmånen.">
+<style>
+  :root{
+    --bg:#070408; --panel:#120a14; --panel2:#1a0f1e; --line:#3a1f3f;
+    --text:#f2e9f5; --muted:#b9a3c4; --crimson:#e01b2f; --blood:#8f0f1f;
+    --violet:#9b5cff; --ember:#ff7a1a; --silver:#cfd2dc; --gold:#d9a441;
+    --focus:#ffd166;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(ellipse 90% 55% at 50% -10%, rgba(224,27,47,.28), transparent 60%),
+      radial-gradient(ellipse 70% 50% at 85% 110%, rgba(155,92,255,.16), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:Georgia,"Times New Roman",serif;
+    min-height:100vh; min-height:100dvh;
+    display:flex; flex-direction:column; align-items:center;
+    padding:14px 10px 28px;
+  }
+  header{text-align:center; margin-bottom:10px}
+  .crown{font-size:26px; line-height:1; color:var(--gold); text-shadow:0 0 14px rgba(217,164,65,.55)}
+  h1{
+    margin:4px 0 0; font-size:clamp(24px,6vw,40px); letter-spacing:.14em; font-weight:700;
+    color:var(--text); text-shadow:0 0 22px rgba(224,27,47,.65), 0 2px 0 #000;
+  }
+  h1 .zero{color:var(--crimson)}
+  .subtitle{margin:2px 0 0; letter-spacing:.42em; font-size:clamp(11px,3vw,15px); color:var(--muted); text-transform:uppercase}
+  .moon{
+    width:74px;height:74px;border-radius:50%; margin:10px auto 0;
+    background:radial-gradient(circle at 38% 34%, #ff5a4e, var(--crimson) 45%, var(--blood) 78%, #4d060f);
+    box-shadow:0 0 42px rgba(224,27,47,.75), 0 0 120px rgba(224,27,47,.35);
+  }
+  main{
+    display:flex; gap:14px; align-items:flex-start; justify-content:center;
+    width:100%; max-width:640px;
+  }
+  .cabinet{
+    background:linear-gradient(180deg,var(--panel2),var(--panel));
+    border:1px solid var(--line); border-radius:14px;
+    box-shadow:0 0 0 3px #000, 0 0 34px rgba(155,92,255,.18), inset 0 0 40px rgba(0,0,0,.65);
+    padding:10px;
+  }
+  .board-wrap{position:relative; line-height:0}
+  canvas#board{
+    display:block; width:min(300px,62vw); height:auto; aspect-ratio:1/2;
+    background:
+      linear-gradient(180deg, rgba(143,15,31,.14), rgba(0,0,0,.55) 55%),
+      repeating-linear-gradient(0deg, transparent 0, transparent 29px, rgba(185,163,196,.07) 29px, rgba(185,163,196,.07) 30px),
+      repeating-linear-gradient(90deg, transparent 0, transparent 29px, rgba(185,163,196,.07) 29px, rgba(185,163,196,.07) 30px),
+      #0a0510;
+    border:2px solid #4a2450; border-radius:8px;
+    box-shadow:inset 0 0 26px rgba(0,0,0,.9), 0 0 18px rgba(224,27,47,.25);
+    touch-action:none;
+  }
+  .overlay{
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:12px; text-align:center; padding:16px; line-height:1.35;
+    background:rgba(5,2,8,.82); border-radius:8px;
+  }
+  .overlay[hidden]{display:none}
+  .overlay h2{margin:0; letter-spacing:.18em; font-size:24px; text-shadow:0 0 16px rgba(224,27,47,.8)}
+  .overlay p{margin:0; color:var(--muted); font-size:15px}
+  .side{display:flex; flex-direction:column; gap:10px; width:148px; flex:none}
+  .box{
+    background:linear-gradient(180deg,var(--panel2),var(--panel));
+    border:1px solid var(--line); border-radius:12px; padding:10px 12px;
+    box-shadow:inset 0 0 24px rgba(0,0,0,.55);
+  }
+  .box h3{margin:0 0 6px; font-size:11px; letter-spacing:.3em; color:var(--muted); text-transform:uppercase; font-weight:400}
+  .stat{font-size:24px; font-variant-numeric:tabular-nums; line-height:1.15}
+  .stat small{display:block; font-size:11px; letter-spacing:.22em; color:var(--muted); text-transform:uppercase; margin-top:2px}
+  canvas#next{display:block; margin:2px auto 0; width:96px; height:96px}
+  button{
+    font-family:inherit; cursor:pointer; color:var(--text);
+    background:linear-gradient(180deg,#2b1533,#170b1d);
+    border:1px solid #5b2f63; border-radius:10px;
+    padding:11px 10px; font-size:15px; letter-spacing:.08em;
+    box-shadow:0 2px 0 #000, inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  button:hover{border-color:var(--violet)}
+  button:active{transform:translateY(1px)}
+  button.primary{
+    background:linear-gradient(180deg,#c21427,#6d0a17);
+    border-color:#ff5468; text-shadow:0 1px 2px #000;
+    box-shadow:0 2px 0 #000, 0 0 16px rgba(224,27,47,.45);
+  }
+  button:focus-visible, a:focus-visible{outline:3px solid var(--focus); outline-offset:2px}
+  .btn-row{display:flex; flex-direction:column; gap:8px}
+  .touch{
+    display:none; width:100%; max-width:640px; margin-top:14px;
+    grid-template-columns:repeat(5,1fr); gap:8px;
+  }
+  .touch button{
+    min-height:64px; font-size:24px; padding:8px 2px; user-select:none; -webkit-user-select:none;
+    touch-action:none;
+  }
+  .touch button small{display:block; font-size:10px; letter-spacing:.14em; color:var(--muted); text-transform:uppercase; margin-top:2px}
+  @media (pointer:coarse){ .touch{display:grid} }
+  @media (max-width:520px){
+    .side{width:118px}
+    .stat{font-size:19px}
+    canvas#next{width:76px;height:76px}
+    button{font-size:13px; padding:10px 6px}
+  }
+  .help{max-width:640px; width:100%; margin-top:16px; color:var(--muted); font-size:14px; line-height:1.55}
+  .help h2{font-size:13px; letter-spacing:.3em; text-transform:uppercase; color:var(--text); font-weight:400; margin:0 0 6px}
+  .help kbd{
+    font-family:inherit; background:#1d1024; border:1px solid var(--line); border-bottom-width:2px;
+    border-radius:5px; padding:1px 6px; color:var(--text); font-size:13px;
+  }
+  .privacy{font-size:12.5px; opacity:.85}
+  footer{margin-top:18px; text-align:center; color:var(--muted); font-size:13px; letter-spacing:.14em}
+  footer a{color:var(--silver)}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none !important; transition:none !important}
+    button:active{transform:none}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="crown" aria-hidden="true">♛</div>
+  <h1>VEYLCR<span class="zero">0</span>WN</h1>
+  <p class="subtitle">Fallen Blocks</p>
+  <div class="moon" aria-hidden="true"></div>
+</header>
+
+<main>
+  <div class="cabinet">
+    <div class="board-wrap">
+      <canvas id="board" width="300" height="600" role="img"
+        aria-label="Spelplan, 10 gånger 20 rutor. Använd piltangenterna eller knapparna under spelplanen för att styra blocken."></canvas>
+      <div class="overlay" id="overlay">
+        <h2 id="overlay-title">FALLEN BLOCKS</h2>
+        <p id="overlay-text">Blocken faller över Kingdom of Veyl.<br>Stapla dem, rensa rader, överlev natten.</p>
+        <button class="primary" id="overlay-btn" type="button">▶ Starta spelet</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="box" aria-label="Nästa block">
+      <h3>Nästa</h3>
+      <canvas id="next" width="96" height="96" role="img" aria-label="Förhandsvisning av nästa block"></canvas>
+    </div>
+    <div class="box">
+      <div class="stat"><span id="score">0</span><small>Poäng</small></div>
+      <div class="stat"><span id="lines">0</span><small>Rader</small></div>
+      <div class="stat"><span id="level">1</span><small>Nivå</small></div>
+      <div class="stat"><span id="highscore">0</span><small>Rekord</small></div>
+    </div>
+    <div class="btn-row">
+      <button id="btn-start" class="primary" type="button">▶ Starta</button>
+      <button id="btn-pause" type="button" aria-pressed="false">⏸ Paus</button>
+      <button id="btn-sound" type="button" aria-pressed="false">🔇 Ljud av</button>
+    </div>
+  </div>
+</main>
+
+<nav class="touch" aria-label="Pekkontroller">
+  <button type="button" data-action="left" aria-label="Flytta vänster">◀<small>Vänster</small></button>
+  <button type="button" data-action="right" aria-label="Flytta höger">▶<small>Höger</small></button>
+  <button type="button" data-action="rotate" aria-label="Rotera blocket">⟳<small>Rotera</small></button>
+  <button type="button" data-action="down" aria-label="Mjuk drop, flytta nedåt">▼<small>Ned</small></button>
+  <button type="button" data-action="drop" aria-label="Hard drop, släpp blocket direkt">⤓<small>Släpp</small></button>
+</nav>
+
+<section class="help" aria-label="Så spelar du">
+  <h2>Så spelar du</h2>
+  <p>
+    <kbd>←</kbd> <kbd>→</kbd> flytta &nbsp;·&nbsp; <kbd>↓</kbd> mjuk drop &nbsp;·&nbsp;
+    <kbd>↑</kbd> eller <kbd>X</kbd> rotera &nbsp;·&nbsp; <kbd>Mellanslag</kbd> hard drop &nbsp;·&nbsp;
+    <kbd>P</kbd> paus &nbsp;·&nbsp; <kbd>Enter</kbd> starta om.
+    På mobil och surfplatta används knapparna under spelplanen.
+    Rensa rader för poäng – fyra rader samtidigt ger mest. Tempot ökar för varje nivå.
+  </p>
+  <p class="privacy">Integritet: ditt rekord sparas endast lokalt i din webbläsare (localStorage). Inga konton, ingen server, ingen spårning.</p>
+</section>
+
+<footer>
+  <p>♛ VEYLCROWN · KINGDOM OF VEYL<br><a href="../">← Tillbaka till veylcrown.github.io</a></p>
+</footer>
+
+<p class="sr-only" id="live" aria-live="polite"></p>
+
+<script>
+"use strict";
+/* VEYLCR0WN – FALLEN BLOCKS. Originalkod, inga externa beroenden. */
+var COLS = 10, ROWS = 20, HIDDEN = 4, TOTAL = ROWS + HIDDEN;
+var SHAPES = {
+  I: { color:"#cfd2dc", dark:"#7d8191", cells:[[0,1],[1,1],[2,1],[3,1]] },
+  O: { color:"#d9a441", dark:"#8a621f", cells:[[1,0],[2,0],[1,1],[2,1]] },
+  T: { color:"#9b5cff", dark:"#5b2ea6", cells:[[1,0],[0,1],[1,1],[2,1]] },
+  S: { color:"#e01b2f", dark:"#8f0f1f", cells:[[1,0],[2,0],[0,1],[1,1]] },
+  Z: { color:"#ff7a1a", dark:"#9c4708", cells:[[0,0],[1,0],[1,1],[2,1]] },
+  J: { color:"#5c7cff", dark:"#2e439e", cells:[[0,0],[0,1],[1,1],[2,1]] },
+  L: { color:"#c2185b", dark:"#70103a", cells:[[2,0],[0,1],[1,1],[2,1]] }
+};
+var TYPES = Object.keys(SHAPES);
+var LINE_SCORES = [0, 100, 300, 500, 800];
+
+function emptyGrid(){
+  var g = [];
+  for (var y = 0; y < TOTAL; y++){ g.push(new Array(COLS).fill(null)); }
+  return g;
+}
+function rotateCells(cells){
+  /* Rotera runt origo (1,1) för 3x3-former; I-formen roteras i 4x4-ruta. */
+  return cells.map(function(c){ return [c[1], 2 - c[0]]; });
+}
+function rotateI(cells){
+  return cells.map(function(c){ return [c[1], 3 - c[0]]; });
+}
+function collides(grid, cells, ox, oy){
+  for (var i = 0; i < cells.length; i++){
+    var x = ox + cells[i][0], y = oy + cells[i][1];
+    if (x < 0 || x >= COLS || y >= TOTAL) return true;
+    if (y >= 0 && grid[y][x]) return true;
+  }
+  return false;
+}
+function dropInterval(level){
+  return Math.max(60, Math.round(800 * Math.pow(0.85, level - 1)));
+}
+
+var Game = {
+  grid: emptyGrid(),
+  current: null, nextType: null,
+  score: 0, lines: 0, level: 1,
+  state: "ready", /* ready | playing | paused | over */
+  bag: [],
+  drawFromBag: function(){
+    if (this.bag.length === 0){
+      this.bag = TYPES.slice();
+      for (var i = this.bag.length - 1; i > 0; i--){
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = this.bag[i]; this.bag[i] = this.bag[j]; this.bag[j] = t;
+      }
+    }
+    return this.bag.pop();
+  },
+  spawn: function(type){
+    var cells = SHAPES[type].cells.map(function(c){ return c.slice(); });
+    var piece = { type:type, cells:cells, x:3, y:HIDDEN - 2 };
+    if (type === "O") piece.x = 3;
+    if (collides(this.grid, piece.cells, piece.x, piece.y)){
+      piece.y -= 1;
+      if (collides(this.grid, piece.cells, piece.x, piece.y)){
+        this.current = piece;
+        return false;
+      }
+    }
+    this.current = piece;
+    return true;
+  },
+  reset: function(){
+    this.grid = emptyGrid();
+    this.score = 0; this.lines = 0; this.level = 1;
+    this.bag = [];
+    this.nextType = this.drawFromBag();
+    this.state = "playing";
+    var first = this.nextType;
+    this.nextType = this.drawFromBag();
+    this.spawn(first);
+  },
+  move: function(dx, dy){
+    if (this.state !== "playing" || !this.current) return false;
+    var p = this.current;
+    if (!collides(this.grid, p.cells, p.x + dx, p.y + dy)){
+      p.x += dx; p.y += dy;
+      return true;
+    }
+    return false;
+  },
+  rotate: function(){
+    if (this.state !== "playing" || !this.current) return false;
+    var p = this.current;
+    if (p.type === "O") return true;
+    var rotated = (p.type === "I" ? rotateI(p.cells) : rotateCells(p.cells));
+    var kicks = [0, -1, 1, -2, 2];
+    for (var i = 0; i < kicks.length; i++){
+      if (!collides(this.grid, rotated, p.x + kicks[i], p.y)){
+        p.cells = rotated; p.x += kicks[i];
+        return true;
+      }
+    }
+    return false;
+  },
+  ghostY: function(){
+    var p = this.current, y = p.y;
+    while (!collides(this.grid, p.cells, p.x, y + 1)) y++;
+    return y;
+  },
+  lock: function(){
+    var p = this.current, lockedAbove = false;
+    for (var i = 0; i < p.cells.length; i++){
+      var x = p.x + p.cells[i][0], y = p.y + p.cells[i][1];
+      if (y < HIDDEN) lockedAbove = true;
+      if (y >= 0 && y < TOTAL && x >= 0 && x < COLS) this.grid[y][x] = p.type;
+    }
+    var cleared = this.clearLines();
+    if (cleared > 0){
+      this.lines += cleared;
+      this.score += LINE_SCORES[cleared] * this.level;
+      this.level = Math.floor(this.lines / 10) + 1;
+    }
+    if (lockedAbove){
+      this.state = "over";
+      return { cleared: cleared, over: true };
+    }
+    var type = this.nextType;
+    this.nextType = this.drawFromBag();
+    if (!this.spawn(type)){
+      this.state = "over";
+      return { cleared: cleared, over: true };
+    }
+    return { cleared: cleared, over: false };
+  },
+  clearLines: function(){
+    var kept = this.grid.filter(function(row){
+      return row.some(function(c){ return !c; });
+    });
+    var cleared = TOTAL - kept.length;
+    while (kept.length < TOTAL) kept.unshift(new Array(COLS).fill(null));
+    this.grid = kept;
+    return cleared;
+  },
+  stepDown: function(){
+    if (this.state !== "playing") return null;
+    if (this.move(0, 1)) return { moved:true };
+    return this.lock();
+  },
+  hardDrop: function(){
+    if (this.state !== "playing" || !this.current) return null;
+    var target = this.ghostY();
+    this.score += (target - this.current.y) * 2;
+    this.current.y = target;
+    return this.lock();
+  },
+  softDrop: function(){
+    if (this.state !== "playing") return null;
+    if (this.move(0, 1)){ this.score += 1; return { moved:true }; }
+    return this.lock();
+  }
+};
+
+/* ---------- Ljud (Web Audio, originalsynt) ---------- */
+var Sound = {
+  ctx: null, enabled: false,
+  ensure: function(){
+    if (!this.ctx){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      this.ctx = new AC();
+    }
+    if (this.ctx.state === "suspended") this.ctx.resume();
+    return true;
+  },
+  tone: function(freq, dur, type, gain, when){
+    if (!this.enabled || !this.ensure()) return;
+    var t = this.ctx.currentTime + (when || 0);
+    var osc = this.ctx.createOscillator();
+    var g = this.ctx.createGain();
+    osc.type = type || "square";
+    osc.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(gain || 0.05, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g); g.connect(this.ctx.destination);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  },
+  move:   function(){ this.tone(196, 0.05, "square", 0.02); },
+  rotate: function(){ this.tone(294, 0.06, "square", 0.025); },
+  lock:   function(){ this.tone(98, 0.12, "triangle", 0.09); this.tone(65, 0.16, "sine", 0.1); },
+  clear:  function(n){
+    var base = [392, 494, 587, 784];
+    for (var i = 0; i < Math.min(n + 1, 4); i++) this.tone(base[i], 0.16, "triangle", 0.06, i * 0.07);
+  },
+  level:  function(){ this.tone(523, 0.14, "triangle", 0.06); this.tone(784, 0.2, "triangle", 0.06, 0.1); },
+  over:   function(){
+    var notes = [392, 330, 262, 196];
+    for (var i = 0; i < notes.length; i++) this.tone(notes[i], 0.34, "triangle", 0.07, i * 0.22);
+  }
+};
+
+/* ---------- Rendering ---------- */
+var board = document.getElementById("board");
+var bctx = board.getContext("2d");
+var nextCanvas = document.getElementById("next");
+var nctx = nextCanvas.getContext("2d");
+var CELL = board.width / COLS;
+
+function drawCell(ctx, x, y, type, size, ghost){
+  var s = SHAPES[type];
+  var px = x * size, py = y * size;
+  if (ghost){
+    ctx.strokeStyle = s.color;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(px + 2, py + 2, size - 4, size - 4);
+    ctx.globalAlpha = 1;
+    return;
+  }
+  var grad = ctx.createLinearGradient(px, py, px, py + size);
+  grad.addColorStop(0, s.color);
+  grad.addColorStop(1, s.dark);
+  ctx.fillStyle = grad;
+  ctx.fillRect(px + 1, py + 1, size - 2, size - 2);
+  ctx.fillStyle = "rgba(255,255,255,.28)";
+  ctx.fillRect(px + 1, py + 1, size - 2, 4);
+  ctx.fillStyle = "rgba(0,0,0,.35)";
+  ctx.fillRect(px + 1, py + size - 5, size - 2, 4);
+  ctx.strokeStyle = "rgba(0,0,0,.8)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(px + 0.5, py + 0.5, size - 1, size - 1);
+}
+function draw(){
+  bctx.clearRect(0, 0, board.width, board.height);
+  var x, y;
+  for (y = HIDDEN; y < TOTAL; y++){
+    for (x = 0; x < COLS; x++){
+      var cell = Game.grid[y][x];
+      if (cell) drawCell(bctx, x, y - HIDDEN, cell, CELL, false);
+    }
+  }
+  if (Game.current && Game.state !== "over"){
+    var p = Game.current;
+    var gy = Game.ghostY();
+    var i;
+    if (gy !== p.y){
+      for (i = 0; i < p.cells.length; i++){
+        var gx = p.x + p.cells[i][0], gyy = gy + p.cells[i][1] - HIDDEN;
+        if (gyy >= 0) drawCell(bctx, gx, gyy, p.type, CELL, true);
+      }
+    }
+    for (i = 0; i < p.cells.length; i++){
+      var cx = p.x + p.cells[i][0], cy = p.y + p.cells[i][1] - HIDDEN;
+      if (cy >= 0) drawCell(bctx, cx, cy, p.type, CELL, false);
+    }
+  }
+  drawNext();
+}
+function drawNext(){
+  nctx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+  if (!Game.nextType) return;
+  var cells = SHAPES[Game.nextType].cells;
+  var size = 22;
+  var minX = Math.min.apply(null, cells.map(function(c){return c[0];}));
+  var maxX = Math.max.apply(null, cells.map(function(c){return c[0];}));
+  var minY = Math.min.apply(null, cells.map(function(c){return c[1];}));
+  var maxY = Math.max.apply(null, cells.map(function(c){return c[1];}));
+  var ox = (nextCanvas.width - (maxX - minX + 1) * size) / 2 - minX * size;
+  var oy = (nextCanvas.height - (maxY - minY + 1) * size) / 2 - minY * size;
+  cells.forEach(function(c){
+    var px = ox + c[0] * size, py = oy + c[1] * size;
+    var s = SHAPES[Game.nextType];
+    var grad = nctx.createLinearGradient(px, py, px, py + size);
+    grad.addColorStop(0, s.color); grad.addColorStop(1, s.dark);
+    nctx.fillStyle = grad;
+    nctx.fillRect(px + 1, py + 1, size - 2, size - 2);
+    nctx.fillStyle = "rgba(255,255,255,.28)";
+    nctx.fillRect(px + 1, py + 1, size - 2, 3);
+    nctx.strokeStyle = "rgba(0,0,0,.8)";
+    nctx.strokeRect(px + 0.5, py + 0.5, size - 1, size - 1);
+  });
+}
+
+/* ---------- UI / flöde ---------- */
+var els = {
+  score: document.getElementById("score"),
+  lines: document.getElementById("lines"),
+  level: document.getElementById("level"),
+  high: document.getElementById("highscore"),
+  overlay: document.getElementById("overlay"),
+  overlayTitle: document.getElementById("overlay-title"),
+  overlayText: document.getElementById("overlay-text"),
+  overlayBtn: document.getElementById("overlay-btn"),
+  btnStart: document.getElementById("btn-start"),
+  btnPause: document.getElementById("btn-pause"),
+  btnSound: document.getElementById("btn-sound"),
+  live: document.getElementById("live")
+};
+var highscore = 0;
+try { highscore = parseInt(localStorage.getItem("veylcrown-fallen-blocks-highscore") || "0", 10) || 0; } catch (e) {}
+function saveHighscore(){
+  if (Game.score > highscore){
+    highscore = Game.score;
+    try { localStorage.setItem("veylcrown-fallen-blocks-highscore", String(highscore)); } catch (e) {}
+  }
+}
+function updateStats(){
+  els.score.textContent = Game.score;
+  els.lines.textContent = Game.lines;
+  els.level.textContent = Game.level;
+  els.high.textContent = Math.max(highscore, Game.score);
+}
+function announce(msg){ els.live.textContent = msg; }
+
+var lastLevel = 1;
+function afterAction(result){
+  if (result && result.cleared) Sound.clear(result.cleared);
+  if (Game.level > lastLevel){ Sound.level(); announce("Nivå " + Game.level); }
+  lastLevel = Game.level;
+  saveHighscore();
+  updateStats();
+  draw();
+  if (Game.state === "over") gameOver();
+}
+function gameOver(){
+  Sound.over();
+  saveHighscore(); updateStats(); draw();
+  els.overlayTitle.textContent = "NATTEN VANN";
+  els.overlayText.innerHTML = "Game over.<br>Poäng: <strong>" + Game.score + "</strong> · Rader: " + Game.lines +
+    " · Nivå: " + Game.level + "<br>Rekord: " + highscore;
+  els.overlayBtn.textContent = "↻ Spela igen";
+  els.overlay.hidden = false;
+  els.btnStart.textContent = "↻ Starta om";
+  announce("Game over. Poäng " + Game.score + ".");
+}
+function startGame(){
+  Game.reset();
+  lastLevel = 1;
+  els.overlay.hidden = true;
+  els.btnStart.textContent = "↻ Starta om";
+  els.btnPause.textContent = "⏸ Paus";
+  els.btnPause.setAttribute("aria-pressed", "false");
+  updateStats(); draw();
+  announce("Spelet har startat. Nivå 1.");
+  resetTimer();
+}
+function togglePause(){
+  if (Game.state === "playing"){
+    Game.state = "paused";
+    els.overlayTitle.textContent = "PAUS";
+    els.overlayText.textContent = "Kingdom of Veyl väntar.";
+    els.overlayBtn.textContent = "▶ Fortsätt";
+    els.overlay.hidden = false;
+    els.btnPause.textContent = "▶ Fortsätt";
+    els.btnPause.setAttribute("aria-pressed", "true");
+    announce("Pausat.");
+  } else if (Game.state === "paused"){
+    Game.state = "playing";
+    els.overlay.hidden = true;
+    els.btnPause.textContent = "⏸ Paus";
+    els.btnPause.setAttribute("aria-pressed", "false");
+    announce("Spelet fortsätter.");
+    resetTimer();
+  }
+}
+
+/* ---------- Timer ---------- */
+var timer = null, lastTick = 0, accumulator = 0;
+function resetTimer(){ lastTick = performance.now(); accumulator = 0; }
+function loop(now){
+  requestAnimationFrame(loop);
+  if (Game.state !== "playing"){ lastTick = now; return; }
+  accumulator += now - lastTick;
+  lastTick = now;
+  var interval = dropInterval(Game.level);
+  while (accumulator >= interval && Game.state === "playing"){
+    accumulator -= interval;
+    var result = Game.stepDown();
+    if (result && !result.moved) Sound.lock();
+    afterAction(result);
+  }
+}
+requestAnimationFrame(loop);
+
+/* ---------- Kontroller ---------- */
+function doAction(action){
+  if (Game.state === "ready" || Game.state === "over"){
+    if (action === "start") startGame();
+    return;
+  }
+  if (action === "pause"){ togglePause(); return; }
+  if (Game.state !== "playing") return;
+  var result = null;
+  if (action === "left"){ if (Game.move(-1, 0)) Sound.move(); }
+  else if (action === "right"){ if (Game.move(1, 0)) Sound.move(); }
+  else if (action === "rotate"){ if (Game.rotate()) Sound.rotate(); }
+  else if (action === "down"){ result = Game.softDrop(); if (result && !result.moved) Sound.lock(); resetTimer(); }
+  else if (action === "drop"){ result = Game.hardDrop(); Sound.lock(); resetTimer(); }
+  afterAction(result);
+}
+document.addEventListener("keydown", function(e){
+  var k = e.key;
+  var handled = true;
+  if (k === "ArrowLeft") doAction("left");
+  else if (k === "ArrowRight") doAction("right");
+  else if (k === "ArrowDown") doAction("down");
+  else if (k === "ArrowUp" || k === "x" || k === "X") doAction("rotate");
+  else if (k === " " || k === "Spacebar") doAction("drop");
+  else if (k === "p" || k === "P") doAction("pause");
+  else if (k === "Enter"){ if (Game.state !== "playing") startGame(); else handled = false; }
+  else handled = false;
+  if (handled && Game.state === "playing") e.preventDefault();
+  else if (handled && (k.indexOf("Arrow") === 0 || k === " ")) e.preventDefault();
+});
+els.btnStart.addEventListener("click", startGame);
+els.overlayBtn.addEventListener("click", function(){
+  if (Game.state === "paused") togglePause();
+  else startGame();
+});
+els.btnPause.addEventListener("click", togglePause);
+els.btnSound.addEventListener("click", function(){
+  Sound.enabled = !Sound.enabled;
+  if (Sound.enabled) Sound.ensure();
+  els.btnSound.textContent = Sound.enabled ? "🔊 Ljud på" : "🔇 Ljud av";
+  els.btnSound.setAttribute("aria-pressed", String(Sound.enabled));
+  if (Sound.enabled) Sound.rotate();
+});
+document.querySelectorAll(".touch button").forEach(function(btn){
+  var action = btn.getAttribute("data-action");
+  var repeat = null;
+  function press(e){
+    e.preventDefault();
+    doAction(action);
+    if (action === "left" || action === "right" || action === "down"){
+      repeat = setInterval(function(){ doAction(action); }, 110);
+    }
+  }
+  function release(){ if (repeat){ clearInterval(repeat); repeat = null; } }
+  btn.addEventListener("pointerdown", press);
+  btn.addEventListener("pointerup", release);
+  btn.addEventListener("pointerleave", release);
+  btn.addEventListener("pointercancel", release);
+  btn.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+});
+document.addEventListener("visibilitychange", function(){
+  if (document.hidden && Game.state === "playing") togglePause();
+});
+
+updateStats();
+draw();
+</script>
+</body>
+</html>
