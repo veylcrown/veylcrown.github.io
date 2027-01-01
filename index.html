@@ -205,13 +205,14 @@ header {
       .hero-video{display:none}
     }
 
-    /* The Game: dropdown med CHESS och FALLEN BLOCKS */
+    /* The Game: dropdown i sidfoten (öppnas uppåt) med CHESS och FALLEN BLOCKS */
     .game-menu{position:relative}
     .game-menu-btn{font:inherit;color:#eee;background:none;border:0;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
     .game-menu-btn:hover,.game-menu-btn[aria-expanded="true"]{color:#ff5964}
     .game-menu-btn .caret{font-size:.65em;line-height:1;transition:transform .2s}
-    .game-menu-btn[aria-expanded="true"] .caret{transform:rotate(180deg)}
-    .game-menu-list{position:absolute;right:0;top:calc(100% + 8px);z-index:50;width:max-content;margin:0;padding:4px;list-style:none;background:#0d0c0ef5;border:1px solid #ffffff26;border-radius:6px;box-shadow:0 12px 32px #000c}
+    .game-menu-btn .caret{transform:rotate(180deg)}
+    .game-menu-btn[aria-expanded="true"] .caret{transform:rotate(0deg)}
+    .game-menu-list{position:absolute;right:0;bottom:calc(100% + 8px);z-index:50;width:max-content;margin:0;padding:4px;list-style:none;background:#0d0c0ef5;border:1px solid #ffffff26;border-radius:6px;box-shadow:0 -12px 32px #000c}
     .game-menu-list[hidden]{display:none}
     .game-menu-list a{display:block;padding:12px 10px;border-radius:4px;font-size:.72rem;line-height:1.3;font-weight:700;letter-spacing:.1em;color:#f6f2f2;white-space:nowrap}
     .game-menu-list a:hover,.game-menu-list a:focus-visible{background:#e1263526;color:#ff5964}
@@ -223,13 +224,13 @@ header {
   <div class="wrap">
     <nav aria-label="Main navigation">
       <a class="brand" href="#top">VEYL<span>CROWN</span></a>
-      <div class="navlinks"><a href="https://youtube.com/@veylcrown" target="_blank" rel="me noopener noreferrer">YouTube</a><span class="game-menu"><button type="button" class="game-menu-btn" id="gameMenuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="gameMenuList">The Game <span class="caret" aria-hidden="true">▾</span></button><ul class="game-menu-list" id="gameMenuList" role="menu" aria-labelledby="gameMenuBtn" hidden><li role="none"><a role="menuitem" href="chess.html">CHESS</a></li><li role="none"><a role="menuitem" href="fallen-blocks/">FALLEN BLOCKS</a></li></ul></span></div>
+      <div class="navlinks"><a href="https://youtube.com/@veylcrown" target="_blank" rel="me noopener noreferrer">YouTube</a><a href="#about">About</a></div>
     </nav>
   </div>
 </header>
 
 <main id="top">
-  <section class="hero">
+  <section class="hero" id="about">
     <video class="hero-video" autoplay muted loop playsinline preload="metadata" poster="images/metal.webp" aria-hidden="true" tabindex="-1">
       <source src="images/hero-loop.mp4" type="video/mp4">
     </video>
@@ -306,7 +307,7 @@ header {
 <footer>
   <div class="wrap footer-inner">
     <span>© 2026 Veylcrown 🇸🇪</span>
-    <span>Gothic metal from Sweden</span>
+    <span class="game-menu"><button type="button" class="game-menu-btn" id="gameMenuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="gameMenuList">The Game <span class="caret" aria-hidden="true">▾</span></button><ul class="game-menu-list" id="gameMenuList" role="menu" aria-labelledby="gameMenuBtn" hidden><li role="none"><a role="menuitem" href="chess.html">CHESS</a></li><li role="none"><a role="menuitem" href="fallen-blocks/">FALLEN BLOCKS</a></li></ul></span>
   </div>
 </footer>
 <script>
