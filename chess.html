@@ -8,6 +8,11 @@
 <title>Veylcrown Chess — Gothic Metal Chess</title>
 <link rel="icon" type="image/webp" sizes="512x512" href="images/favicon-512.webp">
 <link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png">
+<link rel="manifest" href="chess.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Chess">
 <style>
   :root{
     color-scheme:dark;
@@ -2359,6 +2364,16 @@ if (typeof document !== 'undefined') (function () {
 
   newGame();
 })();
+</script>
+<script>
+  /* PWA: register the chess service worker (offline play + home-screen app).
+     The worker only handles chess-related URLs, so the homepage and
+     Fallen Blocks are unaffected. */
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('chess-sw.js', { scope: './' }).catch(function () {});
+    });
+  }
 </script>
 </body>
 </html>

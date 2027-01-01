@@ -1,0 +1,25 @@
+{
+  "name": "Veylcrown Chess",
+  "short_name": "Chess",
+  "description": "Veylcrown Chess — play chess against the computer in the gothic metal world of Veylcrown. Claim the crown.",
+  "id": "chess.html",
+  "start_url": "chess.html",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "icons": [
+    {
+      "src": "images/favicon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "images/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
