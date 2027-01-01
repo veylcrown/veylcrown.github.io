@@ -61,6 +61,7 @@
     background:rgba(5,2,8,.82); border-radius:8px;
   }
   .overlay[hidden]{display:none}
+  .overlay button[hidden]{display:none}
   .overlay h2{margin:0; letter-spacing:.18em; font-size:24px; text-shadow:0 0 16px rgba(224,27,47,.8)}
   .overlay h2.game-over{font-size:clamp(34px,11vw,46px); letter-spacing:.1em; line-height:1.1}
   .overlay p{margin:0; color:var(--muted); font-size:15px}
@@ -155,7 +156,7 @@
       <div class="overlay" id="overlay">
         <h2 id="overlay-title">FALLEN BLOCKS</h2>
         <p id="overlay-text">Blocks are falling over the Kingdom of Veyl.<br>Stack them, clear lines, survive the night.</p>
-        <button class="primary" id="overlay-btn" type="button">▶ START GAME</button>
+        <button class="primary" id="overlay-btn" type="button" hidden>↻ PLAY AGAIN</button>
       </div>
     </div>
   </div>
@@ -532,6 +533,7 @@ function gameOver(){
   els.overlayText.innerHTML = "Score: <strong>" + Game.score + "</strong> · Lines: " + Game.lines +
     " · Level: " + Game.level + "<br>Best: " + highscore;
   els.overlayBtn.textContent = "↻ PLAY AGAIN";
+  els.overlayBtn.hidden = false;
   els.overlay.hidden = false;
   els.btnStart.textContent = "↻ RESTART";
   announce("Game over. Score " + Game.score + ".");
