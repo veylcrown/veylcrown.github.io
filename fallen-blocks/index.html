@@ -200,7 +200,7 @@
     <kbd>Enter</kbd> restart.
     On mobile and tablet, use the buttons below the board.
     Clear lines to score points – four lines at once scores the most. The pace increases with every level.
-    Choose EASY, MEDIUM or HARD to set how fast the blocks fall.
+    Choose EASY, MEDIUM or HARD to set how fast the blocks fall. Changing difficulty during a game restarts it.
   </p>
   <p class="privacy">Privacy: your best score and difficulty are saved only locally in your browser (localStorage). No accounts, no server, no tracking.</p>
 </section>
@@ -248,8 +248,8 @@ function collides(grid, cells, ox, oy){
   return false;
 }
 /* Difficulty sets the base falling speed; the per-level pace-up applies on top.
-   Level 1 intervals: EASY 800 ms (unchanged), MEDIUM 520 ms, HARD 304 ms. */
-var DIFFICULTY_SPEED = { easy: 1, medium: 0.65, hard: 0.38 };
+   Level 1 intervals: EASY 800 ms, MEDIUM 520 ms, HARD 240 ms. */
+var DIFFICULTY_SPEED = { easy: 1, medium: 0.65, hard: 0.30 };
 var difficulty = "easy";
 try {
   var savedDifficulty = localStorage.getItem("veylcrown-fallen-blocks-difficulty");
@@ -322,7 +322,7 @@ var Game = {
     }
     return false;
   },
-  ghostY: function(){
+  landingY: function(){
     var p = this.current, y = p.y;
     while (!collides(this.grid, p.cells, p.x, y + 1)) y++;
     return y;
@@ -368,7 +368,7 @@ var Game = {
   },
   hardDrop: function(){
     if (this.state !== "playing" || !this.current) return null;
-    var target = this.ghostY();
+    var target = this.landingY();
     this.score += (target - this.current.y) * 2;
     this.current.y = target;
     return this.lock();
@@ -425,17 +425,9 @@ var nextCanvas = document.getElementById("next");
 var nctx = nextCanvas.getContext("2d");
 var CELL = board.width / COLS;
 
-function drawCell(ctx, x, y, type, size, ghost){
+function drawCell(ctx, x, y, type, size){
   var s = SHAPES[type];
   var px = x * size, py = y * size;
-  if (ghost){
-    ctx.strokeStyle = s.color;
-    ctx.globalAlpha = 0.35;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(px + 2, py + 2, size - 4, size - 4);
-    ctx.globalAlpha = 1;
-    return;
-  }
   var grad = ctx.createLinearGradient(px, py, px, py + size);
   grad.addColorStop(0, s.color);
   grad.addColorStop(1, s.dark);
@@ -455,22 +447,14 @@ function draw(){
   for (y = HIDDEN; y < TOTAL; y++){
     for (x = 0; x < COLS; x++){
       var cell = Game.grid[y][x];
-      if (cell) drawCell(bctx, x, y - HIDDEN, cell, CELL, false);
+      if (cell) drawCell(bctx, x, y - HIDDEN, cell, CELL);
     }
   }
   if (Game.current && Game.state !== "over"){
     var p = Game.current;
-    var gy = Game.ghostY();
-    var i;
-    if (gy !== p.y){
-      for (i = 0; i < p.cells.length; i++){
-        var gx = p.x + p.cells[i][0], gyy = gy + p.cells[i][1] - HIDDEN;
-        if (gyy >= 0) drawCell(bctx, gx, gyy, p.type, CELL, true);
-      }
-    }
-    for (i = 0; i < p.cells.length; i++){
+    for (var i = 0; i < p.cells.length; i++){
       var cx = p.x + p.cells[i][0], cy = p.y + p.cells[i][1] - HIDDEN;
-      if (cy >= 0) drawCell(bctx, cx, cy, p.type, CELL, false);
+      if (cy >= 0) drawCell(bctx, cx, cy, p.type, CELL);
     }
   }
   drawNext();
@@ -569,11 +553,17 @@ function updateDifficultyButtons(){
 }
 function setDifficulty(name){
   if (!DIFFICULTY_SPEED.hasOwnProperty(name)) return;
+  var changed = name !== difficulty;
   difficulty = name;
   try { localStorage.setItem("veylcrown-fallen-blocks-difficulty", name); } catch (e) {}
   updateDifficultyButtons();
-  resetTimer(); /* new speed applies immediately, without a sudden drop */
-  announce("Difficulty: " + name.toUpperCase() + ".");
+  if (changed && Game.state === "playing"){
+    /* Changing difficulty mid-game starts a fresh game at the new speed. */
+    startGame();
+    announce("Difficulty: " + name.toUpperCase() + ". Game restarted.");
+  } else {
+    announce("Difficulty: " + name.toUpperCase() + ".");
+  }
 }
 
 /* ---------- Timer ---------- */
