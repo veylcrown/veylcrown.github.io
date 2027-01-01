@@ -23,21 +23,16 @@
     font-family:Georgia,"Times New Roman",serif;
     min-height:100vh; min-height:100dvh;
     display:flex; flex-direction:column; align-items:center;
-    padding:14px 10px 28px;
+    padding:8px 10px 28px;
   }
-  header{text-align:center; margin-bottom:10px}
-  .crown{font-size:26px; line-height:1; color:var(--gold); text-shadow:0 0 14px rgba(217,164,65,.55)}
+  header{text-align:center; margin-bottom:8px}
+  .crown{font-size:20px; line-height:1; color:var(--gold); text-shadow:0 0 14px rgba(217,164,65,.55)}
   h1{
-    margin:4px 0 0; font-size:clamp(24px,6vw,40px); letter-spacing:.14em; font-weight:700;
+    margin:2px 0 0; font-size:clamp(22px,5.5vw,36px); letter-spacing:.14em; font-weight:700;
     color:var(--text); text-shadow:0 0 22px rgba(224,27,47,.65), 0 2px 0 #000;
   }
   h1 .zero{color:var(--crimson)}
   .subtitle{margin:2px 0 0; letter-spacing:.42em; font-size:clamp(11px,3vw,15px); color:var(--muted); text-transform:uppercase}
-  .moon{
-    width:74px;height:74px;border-radius:50%; margin:10px auto 0;
-    background:radial-gradient(circle at 38% 34%, #ff5a4e, var(--crimson) 45%, var(--blood) 78%, #4d060f);
-    box-shadow:0 0 42px rgba(224,27,47,.75), 0 0 120px rgba(224,27,47,.35);
-  }
   main{
     display:flex; gap:14px; align-items:flex-start; justify-content:center;
     width:100%; max-width:640px;
@@ -67,6 +62,7 @@
   }
   .overlay[hidden]{display:none}
   .overlay h2{margin:0; letter-spacing:.18em; font-size:24px; text-shadow:0 0 16px rgba(224,27,47,.8)}
+  .overlay h2.game-over{font-size:clamp(34px,11vw,46px); letter-spacing:.1em; line-height:1.1}
   .overlay p{margin:0; color:var(--muted); font-size:15px}
   .side{display:flex; flex-direction:column; gap:10px; width:148px; flex:none}
   .box{
@@ -105,10 +101,21 @@
   .touch button small{display:block; font-size:10px; letter-spacing:.14em; color:var(--muted); text-transform:uppercase; margin-top:2px}
   @media (pointer:coarse){ .touch{display:grid} }
   @media (max-width:520px){
-    .side{width:118px}
+    body{padding-top:6px}
+    header{margin-bottom:6px}
+    .crown{font-size:16px}
+    h1{font-size:22px}
+    .subtitle{font-size:11px}
+    main{gap:10px}
+    .cabinet{padding:8px}
+    canvas#board{width:min(300px,58vw)}
+    .side{width:118px; gap:8px}
+    .box{padding:8px 10px}
     .stat{font-size:19px}
     canvas#next{width:76px;height:76px}
     button{font-size:13px; padding:10px 6px}
+    .touch{margin-top:10px}
+    .touch button{min-height:58px}
   }
   .help{max-width:640px; width:100%; margin-top:16px; color:var(--muted); font-size:14px; line-height:1.55}
   .help h2{font-size:13px; letter-spacing:.3em; text-transform:uppercase; color:var(--text); font-weight:400; margin:0 0 6px}
@@ -131,7 +138,6 @@
   <div class="crown" aria-hidden="true">♛</div>
   <h1>VEYLCR<span class="zero">0</span>WN</h1>
   <p class="subtitle">Fallen Blocks</p>
-  <div class="moon" aria-hidden="true"></div>
 </header>
 
 <main>
@@ -517,8 +523,9 @@ function afterAction(result){
 function gameOver(){
   Sound.over();
   saveHighscore(); updateStats(); draw();
-  els.overlayTitle.textContent = "NATTEN VANN";
-  els.overlayText.innerHTML = "Game over.<br>Poäng: <strong>" + Game.score + "</strong> · Rader: " + Game.lines +
+  els.overlayTitle.textContent = "GAME OVER";
+  els.overlayTitle.classList.add("game-over");
+  els.overlayText.innerHTML = "Poäng: <strong>" + Game.score + "</strong> · Rader: " + Game.lines +
     " · Nivå: " + Game.level + "<br>Rekord: " + highscore;
   els.overlayBtn.textContent = "↻ Spela igen";
   els.overlay.hidden = false;
@@ -528,6 +535,7 @@ function gameOver(){
 function startGame(){
   Game.reset();
   lastLevel = 1;
+  els.overlayTitle.classList.remove("game-over");
   els.overlay.hidden = true;
   els.btnStart.textContent = "↻ Starta om";
   els.btnPause.textContent = "⏸ Paus";
@@ -539,6 +547,7 @@ function startGame(){
 function togglePause(){
   if (Game.state === "playing"){
     Game.state = "paused";
+    els.overlayTitle.classList.remove("game-over");
     els.overlayTitle.textContent = "PAUS";
     els.overlayText.textContent = "Kingdom of Veyl väntar.";
     els.overlayBtn.textContent = "▶ Fortsätt";
