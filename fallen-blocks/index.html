@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="sv">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>VEYLCR0WN – FALLEN BLOCKS</title>
-<meta name="description" content="VEYLCR0WN – FALLEN BLOCKS. Ett gotiskt blockspel från Kingdom of Veyl: stapla de fallna blocken under blodmånen.">
+<meta name="description" content="VEYLCR0WN – FALLEN BLOCKS. A gothic block game from the Kingdom of Veyl: stack the fallen blocks beneath the blood moon.">
 <style>
   :root{
     --bg:#070408; --panel:#120a14; --panel2:#1a0f1e; --line:#3a1f3f;
@@ -90,6 +90,13 @@
   }
   button:focus-visible, a:focus-visible{outline:3px solid var(--focus); outline-offset:2px}
   .btn-row{display:flex; flex-direction:column; gap:8px}
+  .difficulty{display:flex; flex-direction:column; gap:6px}
+  .difficulty button{padding:8px 6px; font-size:13px; letter-spacing:.18em}
+  .difficulty button[aria-pressed="true"]{
+    background:linear-gradient(180deg,#c21427,#6d0a17);
+    border-color:#ff5468; text-shadow:0 1px 2px #000;
+    box-shadow:0 2px 0 #000, 0 0 14px rgba(224,27,47,.45);
+  }
   .touch{
     display:none; width:100%; max-width:640px; margin-top:14px;
     grid-template-columns:repeat(5,1fr); gap:8px;
@@ -144,63 +151,69 @@
   <div class="cabinet">
     <div class="board-wrap">
       <canvas id="board" width="300" height="600" role="img"
-        aria-label="Spelplan, 10 gånger 20 rutor. Använd piltangenterna eller knapparna under spelplanen för att styra blocken."></canvas>
+        aria-label="Game board, 10 by 20 cells. Use the arrow keys or the buttons below the board to control the blocks."></canvas>
       <div class="overlay" id="overlay">
         <h2 id="overlay-title">FALLEN BLOCKS</h2>
-        <p id="overlay-text">Blocken faller över Kingdom of Veyl.<br>Stapla dem, rensa rader, överlev natten.</p>
-        <button class="primary" id="overlay-btn" type="button">▶ Starta spelet</button>
+        <p id="overlay-text">Blocks are falling over the Kingdom of Veyl.<br>Stack them, clear lines, survive the night.</p>
+        <button class="primary" id="overlay-btn" type="button">▶ START GAME</button>
       </div>
     </div>
   </div>
 
   <div class="side">
-    <div class="box" aria-label="Nästa block">
-      <h3>Nästa</h3>
-      <canvas id="next" width="96" height="96" role="img" aria-label="Förhandsvisning av nästa block"></canvas>
+    <div class="box" aria-label="Next block">
+      <h3>Next</h3>
+      <canvas id="next" width="96" height="96" role="img" aria-label="Preview of the next block"></canvas>
     </div>
     <div class="box">
-      <div class="stat"><span id="score">0</span><small>Poäng</small></div>
-      <div class="stat"><span id="lines">0</span><small>Rader</small></div>
-      <div class="stat"><span id="level">1</span><small>Nivå</small></div>
-      <div class="stat"><span id="highscore">0</span><small>Rekord</small></div>
+      <div class="stat"><span id="score">0</span><small>Score</small></div>
+      <div class="stat"><span id="lines">0</span><small>Lines</small></div>
+      <div class="stat"><span id="level">1</span><small>Level</small></div>
+      <div class="stat"><span id="highscore">0</span><small>Best</small></div>
     </div>
     <div class="btn-row">
-      <button id="btn-start" class="primary" type="button">▶ Starta</button>
-      <button id="btn-pause" type="button" aria-pressed="false">⏸ Paus</button>
-      <button id="btn-sound" type="button" aria-pressed="false">🔇 Ljud av</button>
+      <button id="btn-start" class="primary" type="button">▶ START</button>
+      <div class="box difficulty" role="group" aria-label="Difficulty">
+        <h3>Difficulty</h3>
+        <button type="button" data-difficulty="easy" aria-pressed="true">EASY</button>
+        <button type="button" data-difficulty="medium" aria-pressed="false">MEDIUM</button>
+        <button type="button" data-difficulty="hard" aria-pressed="false">HARD</button>
+      </div>
+      <button id="btn-sound" type="button" aria-pressed="false">🔇 SOUND OFF</button>
     </div>
   </div>
 </main>
 
-<nav class="touch" aria-label="Pekkontroller">
-  <button type="button" data-action="left" aria-label="Flytta vänster">◀<small>Vänster</small></button>
-  <button type="button" data-action="right" aria-label="Flytta höger">▶<small>Höger</small></button>
-  <button type="button" data-action="rotate" aria-label="Rotera blocket">⟳<small>Rotera</small></button>
-  <button type="button" data-action="down" aria-label="Mjuk drop, flytta nedåt">▼<small>Ned</small></button>
-  <button type="button" data-action="drop" aria-label="Hard drop, släpp blocket direkt">⤓<small>Släpp</small></button>
+<nav class="touch" aria-label="Touch controls">
+  <button type="button" data-action="left" aria-label="Move left">◀<small>Left</small></button>
+  <button type="button" data-action="right" aria-label="Move right">▶<small>Right</small></button>
+  <button type="button" data-action="rotate" aria-label="Rotate the block">⟳<small>Rotate</small></button>
+  <button type="button" data-action="down" aria-label="Soft drop, move down">▼<small>Down</small></button>
+  <button type="button" data-action="drop" aria-label="Hard drop, drop the block instantly">⤓<small>Drop</small></button>
 </nav>
 
-<section class="help" aria-label="Så spelar du">
-  <h2>Så spelar du</h2>
+<section class="help" aria-label="How to play">
+  <h2>How to play</h2>
   <p>
-    <kbd>←</kbd> <kbd>→</kbd> flytta &nbsp;·&nbsp; <kbd>↓</kbd> mjuk drop &nbsp;·&nbsp;
-    <kbd>↑</kbd> eller <kbd>X</kbd> rotera &nbsp;·&nbsp; <kbd>Mellanslag</kbd> hard drop &nbsp;·&nbsp;
-    <kbd>P</kbd> paus &nbsp;·&nbsp; <kbd>Enter</kbd> starta om.
-    På mobil och surfplatta används knapparna under spelplanen.
-    Rensa rader för poäng – fyra rader samtidigt ger mest. Tempot ökar för varje nivå.
+    <kbd>←</kbd> <kbd>→</kbd> move &nbsp;·&nbsp; <kbd>↓</kbd> soft drop &nbsp;·&nbsp;
+    <kbd>↑</kbd> or <kbd>X</kbd> rotate &nbsp;·&nbsp; <kbd>Space</kbd> hard drop &nbsp;·&nbsp;
+    <kbd>Enter</kbd> restart.
+    On mobile and tablet, use the buttons below the board.
+    Clear lines to score points – four lines at once scores the most. The pace increases with every level.
+    Choose EASY, MEDIUM or HARD to set how fast the blocks fall.
   </p>
-  <p class="privacy">Integritet: ditt rekord sparas endast lokalt i din webbläsare (localStorage). Inga konton, ingen server, ingen spårning.</p>
+  <p class="privacy">Privacy: your best score and difficulty are saved only locally in your browser (localStorage). No accounts, no server, no tracking.</p>
 </section>
 
 <footer>
-  <p>♛ VEYLCROWN · KINGDOM OF VEYL<br><a href="../">← Tillbaka till veylcrown.github.io</a></p>
+  <p>♛ VEYLCROWN · KINGDOM OF VEYL<br><a href="../">← Back to veylcrown.github.io</a></p>
 </footer>
 
 <p class="sr-only" id="live" aria-live="polite"></p>
 
 <script>
 "use strict";
-/* VEYLCR0WN – FALLEN BLOCKS. Originalkod, inga externa beroenden. */
+/* VEYLCR0WN – FALLEN BLOCKS. Original code, no external dependencies. */
 var COLS = 10, ROWS = 20, HIDDEN = 4, TOTAL = ROWS + HIDDEN;
 var SHAPES = {
   I: { color:"#cfd2dc", dark:"#7d8191", cells:[[0,1],[1,1],[2,1],[3,1]] },
@@ -220,7 +233,7 @@ function emptyGrid(){
   return g;
 }
 function rotateCells(cells){
-  /* Rotera runt origo (1,1) för 3x3-former; I-formen roteras i 4x4-ruta. */
+  /* Rotate around origin (1,1) for 3x3 shapes; the I shape rotates in a 4x4 box. */
   return cells.map(function(c){ return [c[1], 2 - c[0]]; });
 }
 function rotateI(cells){
@@ -234,15 +247,23 @@ function collides(grid, cells, ox, oy){
   }
   return false;
 }
+/* Difficulty sets the base falling speed; the per-level pace-up applies on top.
+   Level 1 intervals: EASY 800 ms (unchanged), MEDIUM 520 ms, HARD 304 ms. */
+var DIFFICULTY_SPEED = { easy: 1, medium: 0.65, hard: 0.38 };
+var difficulty = "easy";
+try {
+  var savedDifficulty = localStorage.getItem("veylcrown-fallen-blocks-difficulty");
+  if (savedDifficulty && DIFFICULTY_SPEED.hasOwnProperty(savedDifficulty)) difficulty = savedDifficulty;
+} catch (e) {}
 function dropInterval(level){
-  return Math.max(60, Math.round(800 * Math.pow(0.85, level - 1)));
+  return Math.max(60, Math.round(800 * DIFFICULTY_SPEED[difficulty] * Math.pow(0.85, level - 1)));
 }
 
 var Game = {
   grid: emptyGrid(),
   current: null, nextType: null,
   score: 0, lines: 0, level: 1,
-  state: "ready", /* ready | playing | paused | over */
+  state: "ready", /* ready | playing | over */
   bag: [],
   drawFromBag: function(){
     if (this.bag.length === 0){
@@ -359,7 +380,7 @@ var Game = {
   }
 };
 
-/* ---------- Ljud (Web Audio, originalsynt) ---------- */
+/* ---------- Sound (Web Audio, original synth) ---------- */
 var Sound = {
   ctx: null, enabled: false,
   ensure: function(){
@@ -479,7 +500,7 @@ function drawNext(){
   });
 }
 
-/* ---------- UI / flöde ---------- */
+/* ---------- UI / flow ---------- */
 var els = {
   score: document.getElementById("score"),
   lines: document.getElementById("lines"),
@@ -490,7 +511,6 @@ var els = {
   overlayText: document.getElementById("overlay-text"),
   overlayBtn: document.getElementById("overlay-btn"),
   btnStart: document.getElementById("btn-start"),
-  btnPause: document.getElementById("btn-pause"),
   btnSound: document.getElementById("btn-sound"),
   live: document.getElementById("live")
 };
@@ -513,7 +533,7 @@ function announce(msg){ els.live.textContent = msg; }
 var lastLevel = 1;
 function afterAction(result){
   if (result && result.cleared) Sound.clear(result.cleared);
-  if (Game.level > lastLevel){ Sound.level(); announce("Nivå " + Game.level); }
+  if (Game.level > lastLevel){ Sound.level(); announce("Level " + Game.level); }
   lastLevel = Game.level;
   saveHighscore();
   updateStats();
@@ -525,44 +545,35 @@ function gameOver(){
   saveHighscore(); updateStats(); draw();
   els.overlayTitle.textContent = "GAME OVER";
   els.overlayTitle.classList.add("game-over");
-  els.overlayText.innerHTML = "Poäng: <strong>" + Game.score + "</strong> · Rader: " + Game.lines +
-    " · Nivå: " + Game.level + "<br>Rekord: " + highscore;
-  els.overlayBtn.textContent = "↻ Spela igen";
+  els.overlayText.innerHTML = "Score: <strong>" + Game.score + "</strong> · Lines: " + Game.lines +
+    " · Level: " + Game.level + "<br>Best: " + highscore;
+  els.overlayBtn.textContent = "↻ PLAY AGAIN";
   els.overlay.hidden = false;
-  els.btnStart.textContent = "↻ Starta om";
-  announce("Game over. Poäng " + Game.score + ".");
+  els.btnStart.textContent = "↻ RESTART";
+  announce("Game over. Score " + Game.score + ".");
 }
 function startGame(){
   Game.reset();
   lastLevel = 1;
   els.overlayTitle.classList.remove("game-over");
   els.overlay.hidden = true;
-  els.btnStart.textContent = "↻ Starta om";
-  els.btnPause.textContent = "⏸ Paus";
-  els.btnPause.setAttribute("aria-pressed", "false");
+  els.btnStart.textContent = "↻ RESTART";
   updateStats(); draw();
-  announce("Spelet har startat. Nivå 1.");
+  announce("Game started. Level 1.");
   resetTimer();
 }
-function togglePause(){
-  if (Game.state === "playing"){
-    Game.state = "paused";
-    els.overlayTitle.classList.remove("game-over");
-    els.overlayTitle.textContent = "PAUS";
-    els.overlayText.textContent = "Kingdom of Veyl väntar.";
-    els.overlayBtn.textContent = "▶ Fortsätt";
-    els.overlay.hidden = false;
-    els.btnPause.textContent = "▶ Fortsätt";
-    els.btnPause.setAttribute("aria-pressed", "true");
-    announce("Pausat.");
-  } else if (Game.state === "paused"){
-    Game.state = "playing";
-    els.overlay.hidden = true;
-    els.btnPause.textContent = "⏸ Paus";
-    els.btnPause.setAttribute("aria-pressed", "false");
-    announce("Spelet fortsätter.");
-    resetTimer();
-  }
+function updateDifficultyButtons(){
+  document.querySelectorAll(".difficulty button").forEach(function(btn){
+    btn.setAttribute("aria-pressed", String(btn.getAttribute("data-difficulty") === difficulty));
+  });
+}
+function setDifficulty(name){
+  if (!DIFFICULTY_SPEED.hasOwnProperty(name)) return;
+  difficulty = name;
+  try { localStorage.setItem("veylcrown-fallen-blocks-difficulty", name); } catch (e) {}
+  updateDifficultyButtons();
+  resetTimer(); /* new speed applies immediately, without a sudden drop */
+  announce("Difficulty: " + name.toUpperCase() + ".");
 }
 
 /* ---------- Timer ---------- */
@@ -571,8 +582,10 @@ function resetTimer(){ lastTick = performance.now(); accumulator = 0; }
 function loop(now){
   requestAnimationFrame(loop);
   if (Game.state !== "playing"){ lastTick = now; return; }
-  accumulator += now - lastTick;
+  var delta = now - lastTick;
   lastTick = now;
+  if (delta > 500) delta = 0; /* tab was hidden: do not fast-forward the fall */
+  accumulator += delta;
   var interval = dropInterval(Game.level);
   while (accumulator >= interval && Game.state === "playing"){
     accumulator -= interval;
@@ -583,13 +596,12 @@ function loop(now){
 }
 requestAnimationFrame(loop);
 
-/* ---------- Kontroller ---------- */
+/* ---------- Controls ---------- */
 function doAction(action){
   if (Game.state === "ready" || Game.state === "over"){
     if (action === "start") startGame();
     return;
   }
-  if (action === "pause"){ togglePause(); return; }
   if (Game.state !== "playing") return;
   var result = null;
   if (action === "left"){ if (Game.move(-1, 0)) Sound.move(); }
@@ -607,22 +619,21 @@ document.addEventListener("keydown", function(e){
   else if (k === "ArrowDown") doAction("down");
   else if (k === "ArrowUp" || k === "x" || k === "X") doAction("rotate");
   else if (k === " " || k === "Spacebar") doAction("drop");
-  else if (k === "p" || k === "P") doAction("pause");
   else if (k === "Enter"){ if (Game.state !== "playing") startGame(); else handled = false; }
   else handled = false;
   if (handled && Game.state === "playing") e.preventDefault();
   else if (handled && (k.indexOf("Arrow") === 0 || k === " ")) e.preventDefault();
 });
 els.btnStart.addEventListener("click", startGame);
-els.overlayBtn.addEventListener("click", function(){
-  if (Game.state === "paused") togglePause();
-  else startGame();
+els.overlayBtn.addEventListener("click", startGame);
+document.querySelectorAll(".difficulty button").forEach(function(btn){
+  btn.addEventListener("click", function(){ setDifficulty(btn.getAttribute("data-difficulty")); });
 });
-els.btnPause.addEventListener("click", togglePause);
+updateDifficultyButtons();
 els.btnSound.addEventListener("click", function(){
   Sound.enabled = !Sound.enabled;
   if (Sound.enabled) Sound.ensure();
-  els.btnSound.textContent = Sound.enabled ? "🔊 Ljud på" : "🔇 Ljud av";
+  els.btnSound.textContent = Sound.enabled ? "🔊 SOUND ON" : "🔇 SOUND OFF";
   els.btnSound.setAttribute("aria-pressed", String(Sound.enabled));
   if (Sound.enabled) Sound.rotate();
 });
@@ -643,10 +654,6 @@ document.querySelectorAll(".touch button").forEach(function(btn){
   btn.addEventListener("pointercancel", release);
   btn.addEventListener("contextmenu", function(e){ e.preventDefault(); });
 });
-document.addEventListener("visibilitychange", function(){
-  if (document.hidden && Game.state === "playing") togglePause();
-});
-
 updateStats();
 draw();
 </script>
