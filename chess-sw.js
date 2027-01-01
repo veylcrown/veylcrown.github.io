@@ -3,7 +3,7 @@
    root, but the fetch handler below only responds to chess-related URLs.
    The homepage, Fallen Blocks and everything else pass through untouched. */
 
-const CACHE = 'veylcrown-chess-v1';
+const CACHE = 'veylcrown-chess-v2';
 
 /* Everything chess.html needs to run offline: the page itself (pieces and
    opening book are inline), the manifest, icons and the Stockfish engine.
