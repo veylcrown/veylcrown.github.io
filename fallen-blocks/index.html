@@ -14,6 +14,11 @@
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0}
+  body, button, canvas{
+    -webkit-user-select:none; user-select:none;
+    -webkit-touch-callout:none;
+    touch-action:manipulation;
+  }
   body{
     background:
       radial-gradient(ellipse 90% 55% at 50% -10%, rgba(224,27,47,.28), transparent 60%),
@@ -99,7 +104,7 @@
     box-shadow:0 2px 0 #000, 0 0 14px rgba(224,27,47,.45);
   }
   .touch{
-    display:none; width:100%; max-width:640px; margin-top:14px;
+    display:none; width:100%; max-width:640px; margin-top:14px; padding:6px 2px 10px;
     grid-template-columns:repeat(5,1fr); gap:8px;
   }
   .touch button{
@@ -125,13 +130,7 @@
     .touch{margin-top:10px}
     .touch button{min-height:58px}
   }
-  .help{max-width:640px; width:100%; margin-top:16px; color:var(--muted); font-size:14px; line-height:1.55}
-  .help h2{font-size:13px; letter-spacing:.3em; text-transform:uppercase; color:var(--text); font-weight:400; margin:0 0 6px}
-  .help kbd{
-    font-family:inherit; background:#1d1024; border:1px solid var(--line); border-bottom-width:2px;
-    border-radius:5px; padding:1px 6px; color:var(--text); font-size:13px;
-  }
-  .privacy{font-size:12.5px; opacity:.85}
+  .privacy{max-width:640px; width:100%; margin:16px 0 0; color:var(--muted); font-size:12.5px; line-height:1.55; opacity:.85}
   footer{margin-top:18px; text-align:center; color:var(--muted); font-size:13px; letter-spacing:.14em}
   footer a{color:var(--silver)}
   .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -193,18 +192,7 @@
   <button type="button" data-action="drop" aria-label="Hard drop, drop the block instantly">⤓<small>Drop</small></button>
 </nav>
 
-<section class="help" aria-label="How to play">
-  <h2>How to play</h2>
-  <p>
-    <kbd>←</kbd> <kbd>→</kbd> move &nbsp;·&nbsp; <kbd>↓</kbd> soft drop &nbsp;·&nbsp;
-    <kbd>↑</kbd> or <kbd>X</kbd> rotate &nbsp;·&nbsp; <kbd>Space</kbd> hard drop &nbsp;·&nbsp;
-    <kbd>Enter</kbd> restart.
-    On mobile and tablet, use the buttons below the board.
-    Clear lines to score points – four lines at once scores the most. The pace increases with every level.
-    Choose EASY, MEDIUM or HARD to set how fast the blocks fall. Changing difficulty during a game restarts it.
-  </p>
-  <p class="privacy">Privacy: your best score and difficulty are saved only locally in your browser (localStorage). No accounts, no server, no tracking.</p>
-</section>
+<p class="privacy">Privacy: your best score and difficulty are saved only locally in your browser (localStorage). No accounts, no server, no tracking.</p>
 
 <footer>
   <p>♛ VEYLCROWN · KINGDOM OF VEYL<br><a href="../">← Back to veylcrown.github.io</a></p>
