@@ -419,6 +419,27 @@ var Sound = {
   }
 };
 
+/* ---------- Background music ("Rising Intensity", shared with the front page) ---------- */
+var Music = {
+  el: null,
+  ensure: function(){
+    if (!this.el){
+      this.el = new Audio("../audio/Rising_Intensity.mp3");
+      this.el.loop = true;
+      this.el.preload = "auto";
+      this.el.volume = 0.5;
+    }
+    return this.el;
+  },
+  play: function(){
+    var p = this.ensure().play();
+    if (p && p.catch) p.catch(function(){ /* playback blocked or file missing: stay silent */ });
+  },
+  stop: function(){
+    if (this.el) this.el.pause();
+  }
+};
+
 /* ---------- Rendering ---------- */
 var board = document.getElementById("board");
 var bctx = board.getContext("2d");
@@ -624,7 +645,8 @@ document.querySelectorAll(".difficulty button").forEach(function(btn){
 updateDifficultyButtons();
 els.btnSound.addEventListener("click", function(){
   Sound.enabled = !Sound.enabled;
-  if (Sound.enabled) Sound.ensure();
+  if (Sound.enabled){ Sound.ensure(); Music.play(); }
+  else Music.stop();
   els.btnSound.textContent = Sound.enabled ? "🔊 SOUND ON" : "🔇 SOUND OFF";
   els.btnSound.setAttribute("aria-pressed", String(Sound.enabled));
   if (Sound.enabled) Sound.rotate();
